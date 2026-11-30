@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151735">
+<meta name="description" content="Tus canciones, con la partitura en movimiento.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-48.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+html,body{height:100%}
+body{margin:0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+</style>
+<title>LuJo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=Noto+Music&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,900,100,1&display=swap">
+<style>
+/* Layout: song library (cards) -> one-screen practice room sized to the viewport:
+   header, parts, transport, then the play field (falling notes or scrolling staff) sitting right on the keyboard.
+   Single deliberate look: night-indigo room, warm paper for sheet music, the tutorials' orange (right) / blue (left). */
+:root{
+  --night:#151735; --night-2:#1e2148; --night-3:#2b2f60; --line-night:#3a3f78;
+  --on-night:#eeecf8; --muted-night:#a9a8cc;
+  --paper:#fbf8f1; --ink:#26233d; --ink-soft:#a09db6; --staff:#b9b5c9;
+  --orange:#f59b1f; --orange-deep:#d77800; --orange-glow:rgba(245,155,31,.22);
+  --cyan:#2bb8ea; --cyan-deep:#0a86b8; --cyan-glow:rgba(43,184,234,.2);
+  --good:#25a560; --bad:#e04a52; --moon:#f5e6ae;
+  --key-white:#fdfbf6; --key-black:#24223a;
+  --casc:#0f1130; --casc-lane:#20234a; --casc-bar:#2d3166; --casc-num:#7473a6;
+  --font-display:"Bricolage Grotesque","Figtree",system-ui,sans-serif;
+  --font-ui:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--night);color:var(--on-night);font-family:var(--font-ui);overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+.wrap{box-sizing:border-box;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ---- library ---- */
+.lib{min-height:100%;padding-block:28px 32px;display:flex;flex-direction:column;gap:22px;max-width:1100px;margin:0 auto}
+.lib-head{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.lockup{position:relative;padding:12px 6px 0 20px}
+.wordmark{font-family:"Fraunces",Georgia,"Times New Roman",serif;font-style:italic;font-weight:900;font-variation-settings:"SOFT" 100,"WONK" 1;
+  font-size:clamp(4rem,15vw,6.6rem);line-height:.86;letter-spacing:-.02em;margin:0;padding-bottom:.2em;display:flex;align-items:flex-start;white-space:nowrap}
+.wordmark .lu{color:var(--moon);text-shadow:0 0 38px rgba(245,230,174,.32)}
+.wordmark .jo{color:var(--orange);text-shadow:0 0 38px rgba(245,155,31,.36)}
+.moon4{width:.7em;height:.7em;flex:0 0 auto;margin:-.1em 0 0 .06em;overflow:visible;filter:drop-shadow(0 0 16px rgba(245,230,174,.3))}
+.moon4 .m{fill:var(--moon)}
+.moon4 .n{fill:var(--orange);font-family:"Fraunces",Georgia,serif;font-style:italic;font-weight:900}
+.spark{position:absolute;fill:var(--moon);pointer-events:none}
+.spark.s1{left:0;top:6px;width:16px;height:16px;opacity:.85}
+.spark.s2{left:44%;top:-4px;width:10px;height:10px;opacity:.55}
+.spark.s3{left:6px;bottom:-2px;width:9px;height:9px;opacity:.45}
+.lib-head p{margin:0 0 0 20px;color:var(--muted-night)}
+.install{display:inline-flex;align-items:center;gap:8px;margin:4px 0 0 20px;padding:11px 20px;box-shadow:0 6px 18px rgba(245,155,31,.3)}
+.lib-head p.getapp{margin-top:2px;font-size:.92rem}
+.getapp b{color:var(--on-night)}
+.getapp a{color:var(--orange);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.song{display:flex;flex-direction:column;gap:12px;text-align:left;border:1px solid var(--line-night);background:var(--night-2);border-radius:18px;padding:16px;cursor:pointer;min-width:0}
+.song:hover{border-color:var(--muted-night)}
+.song .cover{background:var(--paper);border-radius:12px;height:92px;overflow:hidden}
+.song .cover svg{display:block;width:100%;height:100%}
+.song h2{font-family:var(--font-display);font-weight:800;font-size:1.3rem;margin:0;line-height:1.1}
+.song .by{color:var(--muted-night);margin-top:2px}
+.facts{display:flex;flex-wrap:wrap;gap:6px}
+.facts span{font-size:.75rem;font-weight:600;border-radius:999px;padding:3px 9px;background:var(--night-3);color:var(--on-night);font-variant-numeric:tabular-nums}
+.facts span.hand{background:var(--orange);color:#1b1404}
+.add{border:1.5px dashed var(--line-night);border-radius:18px;padding:16px 18px;color:var(--muted-night);max-width:62ch;line-height:1.45}
+.add b{color:var(--on-night)}
+.msg{color:var(--muted-night)}
+
+/* ---- player: one screen, the play field takes whatever height is left ---- */
+.app{height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding-block:8px 10px}
+#player{--hand:var(--orange)}
+#player[data-hand="lh"]{--hand:var(--cyan)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.back{width:40px;height:40px;border-radius:50%;border:1px solid var(--line-night);background:var(--night-2);display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+.brand h1{font-family:var(--font-display);font-weight:800;font-size:1.35rem;line-height:1.05;margin:0;letter-spacing:-.01em}
+.brand p{margin:2px 0 0;color:var(--muted-night);font-size:.82rem}
+.brand p b{color:var(--hand);font-weight:600}
+.modes{display:flex;gap:8px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--night-2);border:1px solid var(--line-night);border-radius:999px;padding:3px;flex:0 0 auto}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--muted-night)}
+.seg button[aria-pressed="true"]{background:var(--orange);color:#1b1404}
+.seg.hand #hL[aria-pressed="true"]{background:var(--cyan);color:#06222e}
+.parts{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+.parts::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line-night);background:var(--night-2);border-radius:11px;padding:4px 11px;cursor:pointer;text-align:left;line-height:1.15}
+.chip b{display:block;font-size:.84rem;font-weight:600}
+.chip span{font-size:.68rem;color:var(--muted-night);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--orange);background:var(--night-3);box-shadow:inset 0 0 0 1px var(--orange)}
+.transport{position:relative;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;flex:0 0 auto}
+.round{width:44px;height:44px;border-radius:50%;border:1px solid var(--line-night);background:var(--night-2);display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+.round.play{width:52px;height:52px;background:var(--orange);border-color:var(--orange);color:#1b1404;box-shadow:0 6px 18px rgba(245,155,31,.35)}
+.tempo{display:flex;align-items:center;gap:10px;background:var(--night-2);border:1px solid var(--line-night);border-radius:999px;padding:6px 14px;flex:1 1 220px;min-width:0}
+.tempo label{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-night)}
+.tempo input{flex:1 1 auto;min-width:60px;accent-color:var(--orange)}
+.tempo output{font-variant-numeric:tabular-nums;font-weight:600;font-size:.88rem;white-space:nowrap}
+.toggles{display:flex;gap:8px;flex-wrap:wrap}
+.tog{border:1px solid var(--line-night);background:var(--night-2);border-radius:999px;padding:8px 13px;font-size:.86rem;font-weight:600;cursor:pointer;color:var(--muted-night)}
+.tog[aria-pressed="true"]{color:var(--on-night);border-color:var(--muted-night);background:var(--night-3)}
+.tog[aria-pressed="true"]::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--orange);margin-right:7px;vertical-align:1px}
+.tog.more-btn{display:inline-flex;align-items:center;gap:6px;color:var(--on-night)}
+.more{position:absolute;right:0;top:calc(100% + 8px);z-index:15;background:var(--night-2);border:1px solid var(--line-night);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 40px rgba(0,0,0,.45);width:min(300px,calc(100vw - 32px));box-sizing:border-box}
+.more .row{display:flex;gap:8px;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:5px;font-size:.75rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted-night)}
+.sel{border:1px solid var(--line-night);background:var(--night-3);border-radius:12px;padding:8px 10px;font-size:.9rem;font-weight:600;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--on-night)}
+.stage{position:relative;flex:1 1 auto;min-height:150px;background:var(--paper);border-radius:16px;overflow:hidden;touch-action:none}
+#player[data-view="cascade"] .stage{background:var(--casc);border-radius:16px 16px 0 0}
+#player[data-view="cascade"] .keys{margin-top:-8px;border-radius:0 0 12px 12px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hint{position:absolute;top:10px;right:12px;background:var(--ink);color:var(--paper);border-radius:14px;padding:6px 14px;font-weight:600;font-size:.92rem;box-shadow:0 4px 14px rgba(20,18,40,.25);pointer-events:none;text-align:center}
+#player[data-view="cascade"] .hint{background:var(--paper);color:var(--ink)}
+.hint.big{left:50%;right:auto;transform:translateX(-50%);font-size:1.25rem;padding:8px 20px}
+#player[data-view="staff"] .hint.big{top:auto;bottom:12px}
+.hint small{display:block;font-size:.74rem;font-weight:500;opacity:.75;margin-top:1px}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,17,48,.55)}
+.card{background:var(--night);color:var(--on-night);border-radius:18px;padding:22px 26px;text-align:center;max-width:min(90%,380px);box-shadow:0 18px 40px rgba(20,18,40,.35);border:1px solid var(--line-night)}
+.card h2{font-family:var(--font-display);font-weight:800;margin:0 0 6px;font-size:1.5rem}
+.card p{margin:0 0 16px;color:var(--muted-night)}
+.card .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line-night);background:var(--night-2);border-radius:999px;padding:9px 18px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#1b1404}
+.keys{position:relative;flex:0 0 auto;height:clamp(96px,22vh,220px);touch-action:none;border-radius:12px;overflow:hidden;background:var(--key-black)}
+.keys canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.foot{display:flex;align-items:center;gap:6px 14px;font-size:.8rem;color:var(--muted-night);font-variant-numeric:tabular-nums;flex-wrap:wrap;flex:0 0 auto}
+.track{flex:1 1 120px;height:6px;background:var(--night-2);border-radius:99px;overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--orange);border-radius:99px}
+.legend{display:flex;gap:12px;align-items:center}
+.legend i{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-2px;margin-right:5px;box-sizing:border-box}
+.legend .now{background:var(--hand)}
+.legend .next{border:2px solid var(--hand)}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:10px 16px;border-radius:12px;font-weight:600;font-size:.9rem;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:min(92vw,520px);text-align:center;z-index:20}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+@media (max-width:560px){.brand h1{font-size:1.15rem}.seg button{padding:6px 11px;font-size:.84rem}.round.play{width:48px;height:48px}.legend{display:none}}
+</style>
+</head>
+<body>
+<section class="lib wrap" id="library">
+  <header class="lib-head">
+    <div class="lockup">
+      <svg class="spark s1" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0C11 7 13 9 20 10C13 11 11 13 10 20C9 13 7 11 0 10C7 9 9 7 10 0Z"/></svg>
+      <svg class="spark s2" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0C11 7 13 9 20 10C13 11 11 13 10 20C9 13 7 11 0 10C7 9 9 7 10 0Z"/></svg>
+      <svg class="spark s3" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0C11 7 13 9 20 10C13 11 11 13 10 20C9 13 7 11 0 10C7 9 9 7 10 0Z"/></svg>
+      <h1 class="wordmark" aria-label="LuJo 4"><span class="lu">Lu</span><span class="jo">Jo</span><svg class="moon4" viewBox="0 0 64 64" aria-hidden="true"><defs><mask id="moonCut"><rect width="64" height="64" fill="#fff"/><circle cx="44" cy="23" r="22" fill="#000"/></mask></defs><circle class="m" cx="30" cy="33" r="27" mask="url(#moonCut)"/><text class="n" x="45" y="38" text-anchor="middle" font-size="33">4</text></svg></h1>
+    </div>
+    <p>Tus canciones, con la partitura en movimiento.</p>
+    <button class="btn primary install" id="installBtn" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+      Instalar LuJo en la tablet
+    </button>
+    <p class="getapp" id="getApp" hidden>¿La quieres a <b>pantalla completa</b> y que te escuche tocar? <a id="getAppLink" target="_blank" rel="noopener">Abre LuJo en Chrome</a> y pulsa «Instalar».</p>
+  </header>
+  <div class="grid" id="songs"><p class="msg">Cargando canciones…</p></div>
+  <p class="add"><b>¿Otra canción?</b> Pásale a Claude el enlace de un tutorial de piano de YouTube (de los de notas que caen) y aparecerá aquí con su partitura.</p>
+</section>
+
+<div class="app wrap" id="player" data-view="staff" hidden>
+  <header class="top">
+    <div class="brand">
+      <button class="back" id="back" aria-label="Volver a las canciones">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div><h1 id="songTitle"></h1><p id="songSub"></p></div>
+    </div>
+    <div class="modes">
+      <div class="seg hand" id="handSeg" role="group" aria-label="Mano que practicas">
+        <button id="hR" aria-pressed="true">Mano derecha</button>
+        <button id="hL" aria-pressed="false">Mano izquierda</button>
+      </div>
+      <div class="seg" role="group" aria-label="Modo">
+        <button id="mTempo" aria-pressed="true">A tempo</button>
+        <button id="mWait" aria-pressed="false">Paso a paso</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="parts" id="parts" aria-label="Partes de la canción"></nav>
+
+  <div class="transport">
+    <button class="round" id="restart" aria-label="Volver al principio de la parte">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>
+    </button>
+    <button class="round play" id="play" aria-label="Reproducir">
+      <svg id="icPlay" width="24" height="24" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
+      <svg id="icPause" width="24" height="24" viewBox="0 0 24 24" hidden><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>
+    </button>
+    <div class="seg" role="group" aria-label="Vista">
+      <button id="vStaff" aria-pressed="true">Partitura</button>
+      <button id="vCasc" aria-pressed="false">Cascada</button>
+    </div>
+    <div class="tempo">
+      <label for="tempo">Tempo</label>
+      <input type="range" id="tempo" min="10" max="100" step="5" value="40">
+      <output id="tempoOut" for="tempo">40 %</output>
+    </div>
+    <div class="toggles">
+      <button class="tog" id="tGuide" aria-pressed="true" title="Suena la mano que practicas">Guía</button>
+      <button class="tog" id="tAcomp" aria-pressed="true" title="Suena la otra mano de acompañamiento">Mano izq.</button>
+      <button class="tog more-btn" id="moreBtn" aria-expanded="false" aria-controls="more">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.2" fill="currentColor"/><circle cx="15" cy="12" r="2.2" fill="currentColor"/><circle cx="8" cy="18" r="2.2" fill="currentColor"/></svg>Más
+      </button>
+    </div>
+    <div class="more" id="more" hidden>
+      <div class="row">
+        <button class="tog" id="tMetro" aria-pressed="false">Metrónomo</button>
+        <button class="tog" id="tLoop" aria-pressed="false">Repetir parte</button>
+      </div>
+      <label class="field">Pistas: nombre dentro de cada nota
+        <select class="sel" id="names">
+          <option value="solfa">Do Re Mi</option>
+          <option value="letters">C D E</option>
+          <option value="off">Sin pistas</option>
+        </select>
+      </label>
+      <label class="field">Escuchar mi piano
+        <select class="sel" id="input">
+          <option value="off">No (avanzo tocando la pantalla)</option>
+          <option value="mic">Micrófono</option>
+          <option value="midi">Piano USB (MIDI)</option>
+        </select>
+      </label>
+      <button class="tog" id="fsBtn" hidden>Pantalla completa</button>
+    </div>
+  </div>
+
+  <main class="stage" id="stage">
+    <canvas id="staff" aria-label="Notas de la mano que practicas"></canvas>
+    <div class="hint" id="hint" hidden></div>
+    <div class="overlay" id="overlay" hidden>
+      <div class="card">
+        <h2 id="ovTitle">¡Parte completada!</h2>
+        <p id="ovText"></p>
+        <div class="row">
+          <button class="btn" id="ovAgain">Repetir</button>
+          <button class="btn primary" id="ovNext">Siguiente parte</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="keys" id="keysWrap"><canvas id="keys" aria-label="Teclado: toca aquí las notas"></canvas></div>
+
+  <div class="foot">
+    <span id="pos"></span>
+    <div class="track"><i id="bar"></i></div>
+    <span class="legend"><span><i class="now"></i>Toca ahora</span><span><i class="next"></i>Siguiente</span></span>
+    <span id="score"></span>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ================= song model (time unit = eighth note) ================= */
+let SONG = null, CATALOG = [], NB = 0, BAR = 6, CLICK = 2, KEYSIG = 0, HAND = 'rh', CLEF = 'treble', BASE = 30, MIDD = 34;
+let RH = [], LH = [], ELS = [], PARTS = [], KB_LO = 57, KB_HI = 95, WHITES = [];
+const STEPS = 'CDEFGAB';
+const SOLFA = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+const PC_SOLFA = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
+const PC_SOLFA_B = ['Do', 'Re♭', 'Re', 'Mi♭', 'Mi', 'Fa', 'Sol♭', 'Sol', 'La♭', 'La', 'Si♭', 'Si'];
+const PC_LET = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const PC_LET_B = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+const NAT = [0, 2, 4, 5, 7, 9, 11];
+const SHARP_DIA = [38, 35, 39, 36, 33, 37, 34], FLAT_DIA = [34, 37, 33, 36, 32, 35, 31];
+const isBlack = m => [1, 3, 6, 8, 10].includes(m % 12);
+function lowerBound(arr, t) { let a = 0, b = arr.length; while (a < b) { const m = (a + b) >> 1; if (arr[m].t < t) a = m + 1; else b = m; } return a; }
+
+function setupSong(song) {
+  SONG = song; NB = song.bars; BAR = song.beatsPerBar * 8 / song.beatUnit; CLICK = song.clickEvery || 8 / song.beatUnit; KEYSIG = song.keySig || 0;
+  // RH = the hand being practised (drawn), LH = the other hand (accompaniment)
+  HAND = cfg.hand === 'lh' && song.lhScore ? 'lh' : 'rh';
+  CLEF = HAND === 'lh' ? 'bass' : 'treble'; BASE = CLEF === 'bass' ? 18 : 30; MIDD = BASE + 4;
+  const mine = HAND === 'lh' ? song.lh : song.rh, other = HAND === 'lh' ? song.rh : song.lh;
+  RH = mine.map(([t, d, ns]) => ({ t, d, ns, st: 0, hit: new Set() }));     // st: 0 pending, 1 good, 2 missed
+  LH = other.map(([t, d, ns]) => ({ t, ns }));
+  LH.forEach((e, i) => {     // accompaniment rings until the next chord; a bass note holds to the end of its bar
+    const nx = i + 1 < LH.length ? LH[i + 1].t : e.t + BAR;
+    const bass = Math.min(...e.ns) < 52;
+    e.d = Math.min(BAR, Math.max(nx - e.t, bass ? BAR - (e.t % BAR) : 2));
+  });
+  PARTS = [{ n: 'Canción completa', a: 1, b: NB }, ...(song.parts || [])];
+  ELS = [];
+  (HAND === 'lh' ? song.lhScore : song.score).forEach((ms, mi) => ms.forEach(e => {
+    const el = Object.assign({ t: mi * BAR + Math.round(e.o * 2), mi }, e);
+    if (!e.r) {
+      el.ps = e.p.map(([st, oc, midi, acc]) => {
+        const si = STEPS.indexOf(st);
+        return { dia: oc * 7 + si, midi, acc, step: st, alter: midi - (12 * (oc + 1) + NAT[si]) };
+      });
+      el.up = (el.ps[0].dia + el.ps[el.ps.length - 1].dia) / 2 < MIDD;
+    }
+    ELS.push(el);
+  }));
+  const evByT = new Map(RH.map((ev, i) => [ev.t, i]));
+  let last = -1, grp = null;
+  ELS.forEach((el, i) => {
+    if (el.r) { grp = null; return; }
+    if (el.tie === 'stop' || el.tie === 'continue') el.ev = last;
+    else { el.ev = evByT.has(el.t) ? evByT.get(el.t) : -1; last = el.ev; }
+    if ((el.tie === 'start' || el.tie === 'continue') && ELS[i + 1] && !ELS[i + 1].r) el.next = ELS[i + 1];
+    if (el.bm === 'start') { grp = [el]; el.grp = grp; }
+    else if ((el.bm === 'continue' || el.bm === 'stop') && grp) { grp.push(el); el.grp = grp; if (el.bm === 'stop') grp = null; }
+  });
+  ELS.forEach(el => {
+    if (el.grp && el.grp[0] === el) {
+      const all = el.grp.flatMap(g => g.ps.map(p => p.dia));
+      el.grp.lo = Math.min(...all); el.grp.hi = Math.max(...all); el.grp.up = (el.grp.lo + el.grp.hi) / 2 < MIDD;
+    }
+  });
+  setTempoLabel();
+}
+// keyboard zoomed to the notes of the current part: bigger keys, easier to find
+function fitKeyboard() {
+  const p = PARTS[cfg.part] || PARTS[0], ps = (p.a - 1) * BAR, pe = p.b * BAR;
+  let ns = RH.filter(e => e.t >= ps && e.t < pe).flatMap(e => e.ns);
+  if (!ns.length) ns = RH.flatMap(e => e.ns);
+  let lo = Math.min(...ns) - 2, hi = Math.max(...ns) + 2;
+  while (hi - lo < 17) { lo--; if (hi - lo < 17) hi++; }
+  while (isBlack(lo)) lo--; while (isBlack(hi)) hi++;
+  KB_LO = lo; KB_HI = hi; WHITES = [];
+  for (let m = KB_LO; m <= KB_HI; m++) if (!isBlack(m)) WHITES.push(m);
+  dirty = true;
+}
+
+/* ================= settings (per viewer) ================= */
+const $ = id => document.getElementById(id);
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('atril-settings') || '{}'); } catch (e) { return {}; } },
+  set(v) { try { localStorage.setItem('atril-settings', JSON.stringify(v)); } catch (e) { } },
+};
+const sv = store.get();
+const cfg = {
+  mode: sv.mode === 'wait' ? 'wait' : 'tempo', tempo: sv.tempo >= 10 && sv.tempo <= 100 ? sv.tempo : 40,
+  guide: sv.guide !== false, acomp: sv.acomp !== false, metro: !!sv.metro, loop: !!sv.loop,
+  names: ['solfa', 'letters', 'off'].includes(sv.names) ? sv.names : 'solfa', hand: sv.hand === 'lh' ? 'lh' : 'rh',
+  view: sv.view === 'cascade' ? 'cascade' : 'staff',
+  parts: sv.parts && typeof sv.parts === 'object' ? sv.parts : {}, part: 0,
+};
+function persist() {
+  if (SONG) cfg.parts[SONG.id] = cfg.part;
+  store.set({ mode: cfg.mode, tempo: cfg.tempo, guide: cfg.guide, acomp: cfg.acomp, metro: cfg.metro, loop: cfg.loop, names: cfg.names, hand: cfg.hand, view: cfg.view, parts: cfg.parts });
+}
+
+/* ================= state ================= */
+let now = 0, playing = false, anchorSong = 0, anchorAudio = 0;
+let rhPtr = 0, lhPtr = 0, clickT = 0, gradePtr = 0, waitIdx = 0, waiting = false, wrong = 0, lastGuided = -1;
+let inputMode = 'off', micOn = false, dirty = true;
+const partStart = () => (PARTS[cfg.part].a - 1) * BAR;
+const partEnd = () => PARTS[cfg.part].b * BAR;
+const spe = () => (60 / SONG.bpm / 2) * 100 / cfg.tempo;   // seconds per eighth at the chosen tempo
+
+/* ================= audio ================= */
+let actx = null, master = null, wave = null;
+const voices = new Set();
+function ensureAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  actx = new AC();
+  const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+  master = actx.createGain(); master.gain.value = 0.9;
+  master.connect(comp).connect(actx.destination);
+  const amps = [0, 1, 0.42, 0.2, 0.11, 0.06, 0.035, 0.02, 0.01];
+  wave = actx.createPeriodicWave(new Float32Array(amps.length), new Float32Array(amps));
+}
+function voice(m, when, dur, vel) {
+  const f = 440 * Math.pow(2, (m - 69) / 12);
+  const o = actx.createOscillator(); o.setPeriodicWave(wave); o.frequency.value = f;
+  const flt = actx.createBiquadFilter(); flt.type = 'lowpass'; flt.Q.value = 0.4;
+  flt.frequency.setValueAtTime(Math.min(11000, f * 9), when);
+  flt.frequency.setTargetAtTime(Math.max(f * 2.2, 700), when, 0.35);
+  const g = actx.createGain();
+  g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(vel, when + 0.005);
+  g.gain.setTargetAtTime(vel * 0.38, when + 0.006, 0.11);
+  g.gain.setTargetAtTime(0.0001, when + 0.3, 1.3 + Math.max(0, 84 - m) * 0.035);
+  const r = actx.createGain(); const off = when + Math.max(0.15, dur);
+  r.gain.setValueAtTime(1, when); r.gain.setValueAtTime(1, off); r.gain.setTargetAtTime(0.0001, off, 0.1);
+  o.connect(flt).connect(g).connect(r).connect(master);
+  o.start(when); o.stop(off + 0.7);
+  const v = { o, r }; voices.add(v);
+  o.onended = () => { voices.delete(v); try { r.disconnect(); } catch (e) { } };
+}
+function click(when, strong) {
+  const o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = strong ? 1760 : 1175;
+  const g = actx.createGain();
+  g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(strong ? 0.32 : 0.22, when + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.06);
+  o.connect(g).connect(master); o.start(when); o.stop(when + 0.08);
+}
+function silenceAll() {
+  if (!actx) return;
+  const t = actx.currentTime;
+  voices.forEach(v => { try { v.r.gain.cancelScheduledValues(t); v.r.gain.setTargetAtTime(0.0001, t, 0.03); v.o.stop(t + 0.25); } catch (e) { } });
+}
+const timeAt = t => anchorAudio + (t - anchorSong) * spe();
+function reanchor() { anchorSong = now; anchorAudio = actx ? actx.currentTime : 0; }
+function scheduleAudio() {
+  const horizon = now + 0.22 / spe(), ps = partStart(), pe = partEnd();
+  while (rhPtr < RH.length && RH[rhPtr].t < horizon) {
+    const ev = RH[rhPtr++];
+    if (ev.t < now - 0.05 || ev.t < ps || ev.t >= pe) continue;
+    if (cfg.guide && !micOn) ev.ns.forEach(n => voice(n, timeAt(ev.t), ev.d * spe(), 0.32 / Math.sqrt(ev.ns.length)));
+  }
+  while (lhPtr < LH.length && LH[lhPtr].t < horizon) {
+    const ev = LH[lhPtr++];
+    if (ev.t < now - 0.05 || ev.t < ps || ev.t >= pe) continue;
+    if (cfg.acomp) ev.ns.forEach(n => voice(n, timeAt(ev.t), ev.d * spe(), (n < 52 ? 0.22 : 0.17) / Math.sqrt(ev.ns.length)));
+  }
+  while (clickT < horizon) {
+    if (clickT >= now - 0.05 && clickT < pe && (cfg.metro || clickT < ps)) click(timeAt(clickT), ((clickT % BAR) + BAR) % BAR === 0);
+    clickT += CLICK;
+  }
+}
+
+/* ================= transport ================= */
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { }
+}
+function resetPart() {
+  const ps = partStart(), pe = partEnd();
+  RH.forEach(ev => { if (ev.t >= ps && ev.t < pe) { ev.st = 0; ev.hit.clear(); } });
+  wrong = 0; lastGuided = -1; now = ps - (cfg.mode === 'tempo' ? BAR : 2); dirty = true;
+}
+const tolE = () => 0.28 / spe();   // ±280 ms window to count a note as "on time", in eighths
+function syncPointers() {
+  rhPtr = lowerBound(RH, now - 0.01); lhPtr = lowerBound(LH, now - 0.01);
+  clickT = Math.ceil((now - 0.01) / CLICK) * CLICK;
+  gradePtr = lowerBound(RH, now - tolE());
+  waitIdx = lowerBound(RH, Math.max(now - 0.01, partStart()));
+  while (waitIdx < RH.length && RH[waitIdx].st === 1) waitIdx++;
+}
+function play() {
+  if (!SONG) return;
+  ensureAudio(); closeMore();
+  if (now >= partEnd() || now < partStart() - BAR) resetPart();
+  if (cfg.mode === 'tempo' && now <= partStart()) now = partStart() - BAR;   // one bar of count-in
+  $('overlay').hidden = true;
+  reanchor(); syncPointers();
+  playing = true; waiting = false; setPlayIcon(); keepAwake(true); dirty = true;
+}
+function pause() { playing = false; waiting = false; silenceAll(); setPlayIcon(); keepAwake(false); dirty = true; }
+function setPlayIcon() { $('icPlay').hidden = playing; $('icPause').hidden = !playing; $('play').setAttribute('aria-label', playing ? 'Pausa' : 'Reproducir'); }
+function finishPart() {
+  if (cfg.loop) { resetPart(); play(); return; }
+  pause();
+  const ps = partStart(), pe = partEnd();
+  const evs = RH.filter(ev => ev.t >= ps && ev.t < pe), good = evs.filter(ev => ev.st === 1).length;
+  const graded = inputMode !== 'off' || (cfg.mode === 'wait' && wrong > 0);
+  $('ovTitle').textContent = cfg.part === 0 ? '¡Canción completada!' : `¡${PARTS[cfg.part].n} completada!`;
+  $('ovText').textContent = graded
+    ? `Has acertado ${good} de ${evs.length} notas` + (wrong ? ` · ${wrong} fallo${wrong > 1 ? 's' : ''}` : '') + '.'
+    : `Al ${cfg.tempo} % del tempo. Cuando te salga, sube la velocidad.`;
+  $('ovNext').hidden = cfg.part === 0 || cfg.part === PARTS.length - 1;
+  $('overlay').hidden = false;
+}
+// "Paso a paso" with a real piano: play the note, then tap the screen (or press → / Enter / a page-turner pedal)
+function advanceWait() {
+  if (!(playing && cfg.mode === 'wait')) return;
+  const ev = RH[waitIdx];
+  if (!ev || ev.t >= partEnd()) return;
+  ev.st = 1; ev.ns.forEach(n => ev.hit.add(n)); waitIdx++;
+  while (waitIdx < RH.length && RH[waitIdx].st === 1) waitIdx++;
+  if (waiting) { waiting = false; reanchor(); }
+  dirty = true;
+}
+
+/* ================= input: on-screen keys, USB piano (MIDI), microphone ================= */
+const flash = new Map();
+function onInputNote(m, source) {
+  if (!playing) { flash.set(m, { col: 'press', until: performance.now() + 220 }); dirty = true; return; }
+  const loose = source === 'mic';     // the mic can confuse octaves: accept the right note name
+  const match = ev => loose ? ev.ns.some(n => n % 12 === m % 12) : ev.ns.includes(m);
+  let ok = false;
+  if (cfg.mode === 'wait') {
+    const ev = RH[waitIdx];
+    if (ev && ev.t < partEnd() && match(ev)) {
+      ok = true;
+      if (loose) ev.ns.forEach(n => ev.hit.add(n)); else ev.hit.add(m);
+      if (ev.ns.every(n => ev.hit.has(n))) {
+        ev.st = 1; waitIdx++;
+        while (waitIdx < RH.length && RH[waitIdx].st === 1) waitIdx++;
+        if (waiting) { waiting = false; reanchor(); }
+      }
+    }
+  } else {
+    const tol = tolE();
+    for (let i = lowerBound(RH, now - tol); i < RH.length && RH[i].t <= now + tol; i++) {
+      const ev = RH[i];
+      if (ev.st === 0 && match(ev)) {
+        ok = true;
+        if (loose) ev.ns.forEach(n => ev.hit.add(n)); else ev.hit.add(m);
+        if (ev.ns.every(n => ev.hit.has(n))) ev.st = 1;
+        break;
+      }
+    }
+  }
+  if (!ok) wrong++;
+  flash.set(m, { col: ok ? 'good' : 'bad', until: performance.now() + 260 });
+  dirty = true;
+}
+let midiAccess = null;
+async function startMidi() {
+  if (!navigator.requestMIDIAccess) { toast('Este navegador no permite conectar pianos MIDI. Prueba con Chrome.'); return false; }
+  try {
+    midiAccess = await navigator.requestMIDIAccess();
+    const hook = () => midiAccess.inputs.forEach(inp => { inp.onmidimessage = onMidi; });
+    hook(); midiAccess.onstatechange = hook;
+    toast(midiAccess.inputs.size ? 'Piano conectado. ¡Toca!' : 'Conecta el piano a la tablet con un cable USB (OTG).');
+    return true;
+  } catch (e) { toast('Aquí no se permite conectar un piano USB. En "Paso a paso", toca tu piano y pulsa la pantalla para seguir.'); return false; }
+}
+function onMidi(e) { const [st, d1, d2] = e.data; if ((st & 0xf0) === 0x90 && d2 > 0) onInputNote(d1, 'midi'); }
+function stopMidi() { if (midiAccess) midiAccess.inputs.forEach(inp => { inp.onmidimessage = null; }); }
+let micStream = null, analyser = null, micBuf = null;
+const micS = { last: -1, cand: -1, n: 0, armed: true, prev: 0 };
+async function startMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Este navegador no da acceso al micrófono.'); return false; }
+  try { micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch (e) { toast('Aquí no se puede usar el micrófono. En "Paso a paso", toca tu piano y pulsa la pantalla para seguir.'); return false; }
+  ensureAudio();
+  const src = actx.createMediaStreamSource(micStream);
+  analyser = actx.createAnalyser(); analyser.fftSize = 2048; src.connect(analyser);
+  micBuf = new Float32Array(analyser.fftSize); micOn = true;
+  toast('Te escucho. La guía se silencia para no confundirme.');
+  return true;
+}
+function stopMic() { if (micStream) micStream.getTracks().forEach(t => t.stop()); micStream = null; analyser = null; micOn = false; }
+function yin(b, sr) {
+  const W = 1024, minTau = Math.floor(sr / 2100), maxTau = Math.min(Math.floor(sr / 60), b.length - W - 1);
+  const d = new Float32Array(maxTau + 2); let run = 0; d[0] = 1;
+  for (let tau = 1; tau <= maxTau + 1; tau++) {
+    let s = 0; for (let i = 0; i < W; i++) { const x = b[i] - b[i + tau]; s += x * x; }
+    run += s; d[tau] = run ? s * tau / run : 1;
+  }
+  for (let tau = Math.max(2, minTau); tau < maxTau; tau++) {
+    if (d[tau] < 0.15) {
+      while (tau + 1 < maxTau && d[tau + 1] < d[tau]) tau++;
+      const x0 = d[tau - 1], x1 = d[tau], x2 = d[tau + 1], den = x0 + x2 - 2 * x1;
+      return sr / (tau + (den ? (x0 - x2) / (2 * den) : 0));
+    }
+  }
+  return 0;
+}
+let micFrame = 0;
+function micTick() {
+  if (!micOn || !analyser || (micFrame++ & 1)) return;
+  analyser.getFloatTimeDomainData(micBuf);
+  let e = 0; for (let i = 0; i < micBuf.length; i++) e += micBuf[i] * micBuf[i];
+  const rms = Math.sqrt(e / micBuf.length), M = micS;
+  if (rms < 0.006) { M.armed = true; M.cand = -1; M.n = 0; M.prev = rms; return; }
+  if (rms > M.prev * 1.45 + 0.003) M.armed = true;
+  M.prev = rms;
+  const f = yin(micBuf, actx.sampleRate); if (!f) return;
+  const m = Math.round(69 + 12 * Math.log2(f / 440));
+  if (m < 28 || m > 100) return;
+  if (m === M.cand) M.n++; else { M.cand = m; M.n = 1; }
+  if (M.n >= 2 && (m !== M.last || M.armed)) { M.last = m; M.armed = false; onInputNote(m, 'mic'); }
+}
+
+/* ================= drawing helpers ================= */
+const staff = $('staff'), sx = staff.getContext('2d');
+const keys = $('keys'), kx = keys.getContext('2d');
+let CW = 0, CH = 0, KW = 0, KH = 0, S = 14, TOP = 0, BOT = 0, MID = 0, PANEL = 0, CUR = 0, PXE = 0, TSX = 0, CPXE = 10;
+const COL = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  ['paper', 'ink', 'ink-soft', 'staff', 'orange', 'orange-deep', 'orange-glow', 'cyan', 'cyan-deep', 'cyan-glow', 'good', 'bad',
+   'key-white', 'key-black', 'casc', 'casc-lane', 'casc-bar', 'casc-num', 'night-3'].forEach(k => { COL[k] = cs.getPropertyValue('--' + k).trim(); });
+}
+// the practised hand keeps the tutorial's colour: orange = right, blue = left
+const HC = () => HAND === 'lh' ? { main: COL.cyan, deep: COL['cyan-deep'], glow: COL['cyan-glow'] } : { main: COL.orange, deep: COL['orange-deep'], glow: COL['orange-glow'] };
+function fit(cv, ctx) {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [r.width, r.height];
+}
+function layout() {
+  if ($('player').hidden || !SONG) return;
+  [CW, CH] = fit(staff, sx); [KW, KH] = fit(keys, kx);
+  S = Math.max(8, Math.min(26, CH / 13.2));          // the staff fills the stage height (names now sit inside the notes)
+  TOP = 5.4 * S + Math.max(0, CH - 13.2 * S) * 0.4; BOT = TOP + 4 * S; MID = TOP + 2 * S;   // tall (portrait) stage: staff moves toward the middle
+  const k = Math.abs(KEYSIG);
+  TSX = k ? 4.45 * S + (k - 1) * 1.05 * S + 1.35 * S : 4.3 * S;
+  PANEL = TSX + 1.45 * S;
+  CUR = PANEL + 4.8 * S;                             // room for the sounding note to stay visible left of the cursor
+  PXE = (cfg.names !== 'off' ? 3.5 : 2.8) * S;       // wider spacing for the bigger hint noteheads
+  CPXE = Math.max(6, (CH - 4) / (BAR * 2.2));       // falling notes: a bit more than two bars on screen
+  glyphCache.clear(); dirty = true;
+}
+const yOf = dia => BOT - (dia - BASE) * S / 2;        // bottom line: E4 (treble clef) or G2 (bass clef)
+const X = t => CUR + (t - now) * PXE;
+const glyphCache = new Map();
+function glyph(ch, x, y, h, ctx, mode) {
+  let g = glyphCache.get(ch + h);
+  if (!g) {
+    ctx.font = '100px "Noto Music"';
+    const m = ctx.measureText(ch), h100 = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    if (!h100) return false;
+    const fs = 100 * h / h100;
+    g = { fs, asc: m.actualBoundingBoxAscent * fs / 100, desc: m.actualBoundingBoxDescent * fs / 100 };
+    glyphCache.set(ch + h, g);
+  }
+  ctx.font = `${g.fs}px "Noto Music"`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(ch, x, mode === 'mid' ? y + (g.asc - g.desc) / 2 : y + g.asc);
+  return true;
+}
+function line(ctx, x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); else ctx.rect(x, y, w, h); }
+function fitFont(ctx, text, maxW, size, weight) {
+  let s = size; ctx.font = `${weight} ${s}px Figtree, system-ui, sans-serif`;
+  while (s > 8 && ctx.measureText(text).width > maxW) { s -= 1; ctx.font = `${weight} ${s}px Figtree, system-ui, sans-serif`; }
+}
+function head(ctx, x, y, hollow) {
+  const p = new Path2D(); p.ellipse(x, y, 0.66 * S, 0.45 * S, -0.33, 0, Math.PI * 2);
+  if (hollow) { const q = new Path2D(); q.ellipse(x, y, 0.5 * S, 0.21 * S, -0.5, 0, Math.PI * 2); p.addPath(q); ctx.fill(p, 'evenodd'); }
+  else ctx.fill(p);
+}
+function sharp(ctx, x, y) {
+  ctx.lineWidth = Math.max(1, S * 0.1);
+  line(ctx, x - 0.2 * S, y - 1.05 * S, x - 0.2 * S, y + 1.2 * S);
+  line(ctx, x + 0.2 * S, y - 1.2 * S, x + 0.2 * S, y + 1.05 * S);
+  [-0.4 * S, 0.4 * S].forEach(dy => {
+    ctx.beginPath(); ctx.moveTo(x - 0.5 * S, y + dy + 0.3 * S); ctx.lineTo(x + 0.5 * S, y + dy); ctx.lineTo(x + 0.5 * S, y + dy - 0.28 * S); ctx.lineTo(x - 0.5 * S, y + dy + 0.02 * S); ctx.closePath(); ctx.fill();
+  });
+}
+function flatSign(ctx, x, y) {
+  ctx.lineWidth = Math.max(1, S * 0.1);
+  line(ctx, x - 0.3 * S, y - 1.9 * S, x - 0.3 * S, y + 0.55 * S);
+  ctx.lineWidth = Math.max(1.2, S * 0.16);
+  ctx.beginPath(); ctx.moveTo(x - 0.3 * S, y - 0.1 * S);
+  ctx.bezierCurveTo(x + 0.25 * S, y - 0.75 * S, x + 0.85 * S, y - 0.05 * S, x - 0.3 * S, y + 0.55 * S); ctx.stroke();
+}
+function natural(ctx, x, y) {
+  ctx.lineWidth = Math.max(1, S * 0.1);
+  line(ctx, x - 0.27 * S, y - 1.3 * S, x - 0.27 * S, y + 0.55 * S);
+  line(ctx, x + 0.27 * S, y - 0.55 * S, x + 0.27 * S, y + 1.3 * S);
+  [[-0.2, -0.45], [0.48, 0.23]].forEach(([a, b]) => {
+    ctx.beginPath(); ctx.moveTo(x - 0.27 * S, y + a * S); ctx.lineTo(x + 0.27 * S, y + b * S); ctx.lineTo(x + 0.27 * S, y + (b + 0.26) * S); ctx.lineTo(x - 0.27 * S, y + (a + 0.26) * S); ctx.closePath(); ctx.fill();
+  });
+}
+function doubleSharp(ctx, x, y) {
+  ctx.lineWidth = Math.max(1.4, S * 0.17);
+  line(ctx, x - 0.38 * S, y - 0.38 * S, x + 0.38 * S, y + 0.38 * S); line(ctx, x - 0.38 * S, y + 0.38 * S, x + 0.38 * S, y - 0.38 * S);
+}
+function accidental(ctx, name, x, y) {
+  if (name === 'natural') natural(ctx, x, y);
+  else if (name === 'flat') flatSign(ctx, x, y);
+  else if (name === 'double-flat') { flatSign(ctx, x - 0.45 * S, y); flatSign(ctx, x + 0.4 * S, y); }
+  else if (name === 'double-sharp') doubleSharp(ctx, x, y);
+  else sharp(ctx, x, y);
+}
+function flag(ctx, x, y, up) {
+  const k = up ? 1 : -1; ctx.beginPath(); ctx.moveTo(x, y);
+  ctx.bezierCurveTo(x + 0.15 * S, y + k * 1.0 * S, x + 1.25 * S, y + k * 1.3 * S, x + 0.9 * S, y + k * 2.8 * S);
+  ctx.bezierCurveTo(x + 1.05 * S, y + k * 1.7 * S, x + 0.25 * S, y + k * 1.45 * S, x, y + k * 1.0 * S);
+  ctx.closePath(); ctx.fill();
+}
+function noteName(p) {
+  const acc = p.alter === 1 ? '♯' : p.alter === -1 ? '♭' : p.alter === 2 ? '𝄪' : p.alter === -2 ? '𝄫' : '';
+  return (cfg.names === 'letters' ? p.step : SOLFA[p.step]) + acc;
+}
+function pcName(m) {
+  const flats = KEYSIG < 0;
+  return (cfg.names === 'letters' ? (flats ? PC_LET_B : PC_LET) : (flats ? PC_SOLFA_B : PC_SOLFA))[m % 12];
+}
+function evColor(ev, isWait) {
+  if (!ev) return COL.ink;
+  if (ev.st === 1) return COL.good;
+  if (ev.st === 2) return COL.bad;
+  if (cfg.mode === 'wait') { if (isWait) return HC().deep; }
+  else if (now >= ev.t && now < ev.t + ev.d) return HC().deep;
+  if (ev.t + ev.d <= now) return COL['ink-soft'];
+  return COL.ink;
+}
+function keyRect(m, W = KW) {
+  const kw = W / WHITES.length;
+  if (!isBlack(m)) return { x: WHITES.indexOf(m) * kw, w: kw, h: KH, black: false };
+  const bw = kw * 0.6; return { x: (WHITES.indexOf(m - 1) + 1) * kw - bw / 2, w: bw, h: KH * 0.62, black: true };
+}
+function keyAt(px, py) {
+  for (let m = KB_LO; m <= KB_HI; m++) if (isBlack(m)) { const r = keyRect(m); if (px >= r.x && px < r.x + r.w && py < r.h) return m; }
+  const i = Math.floor(px / (KW / WHITES.length)); return WHITES[Math.max(0, Math.min(WHITES.length - 1, i))];
+}
+function currentAndNext() {
+  // keys to light: "now" (filled) and "next" (outlined)
+  const active = new Set(), hint = new Set();
+  if (cfg.mode === 'wait') {
+    const ev = RH[waitIdx];
+    if (playing && ev && ev.t < partEnd()) {
+      ev.ns.forEach(n => active.add(n));
+      const nx = RH[waitIdx + 1]; if (nx && nx.t < partEnd()) nx.ns.forEach(n => { if (!active.has(n)) hint.add(n); });
+    } else { const nx = RH[lowerBound(RH, Math.max(now, partStart()))]; if (nx) nx.ns.forEach(n => hint.add(n)); }
+  } else {
+    const i = lowerBound(RH, now + 0.001) - 1;
+    if (i >= 0 && now < RH[i].t + RH[i].d && now >= partStart() - 0.01) RH[i].ns.forEach(n => active.add(n));
+    const nx = RH[i + 1]; if (nx && nx.t < partEnd()) nx.ns.forEach(n => { if (!active.has(n)) hint.add(n); });
+  }
+  return { active, hint };
+}
+
+/* ================= falling notes ================= */
+function drawCascade() {
+  const c = sx, hc = HC(), hitY = CH - 4, ps = partStart(), pe = partEnd();
+  c.fillStyle = COL.casc; c.fillRect(0, 0, CW, CH);
+  const kw = CW / WHITES.length;
+  // lanes: a faint line on the left of every C and F, and darker columns over the black keys
+  c.fillStyle = 'rgba(0,0,0,.18)';
+  for (let m = KB_LO; m <= KB_HI; m++) if (isBlack(m)) { const r = keyRect(m, CW); c.fillRect(r.x, 0, r.w, hitY); }
+  c.strokeStyle = COL['casc-lane']; c.lineWidth = 1;
+  WHITES.forEach((m, i) => { if (m % 12 === 0 || m % 12 === 5) { const x = Math.round(i * kw) + 0.5; line(c, x, 0, x, hitY); } });
+  // bar lines with numbers
+  const tTop = now + hitY / CPXE;
+  c.font = '600 12px Figtree, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'bottom';
+  for (let m = Math.max(0, Math.ceil(now / BAR)); m * BAR <= tTop && m < NB; m++) {
+    const y = hitY - (m * BAR - now) * CPXE;
+    c.strokeStyle = COL['casc-bar']; line(c, 0, y, CW, y);
+    c.fillStyle = COL['casc-num']; c.fillText(`compás ${m + 1}`, 8, y - 3);
+  }
+  // notes of the practised hand, in this part
+  c.save(); c.beginPath(); c.rect(0, 0, CW, hitY); c.clip();
+  const isWait = playing && cfg.mode === 'wait';
+  for (let i = lowerBound(RH, Math.max(ps, now - BAR * 2)); i < RH.length && RH[i].t <= tTop; i++) {
+    const ev = RH[i]; if (ev.t >= pe) break;
+    const yb = hitY - (ev.t - now) * CPXE, yt = hitY - (ev.t + ev.d - now) * CPXE + 3;
+    if (yt >= hitY) continue;
+    const isNow = isWait ? i === waitIdx : (now >= ev.t && now < ev.t + ev.d);
+    const col = ev.st === 1 ? COL.good : ev.st === 2 ? COL.bad : hc.main;
+    ev.ns.forEach(n => {
+      if (n < KB_LO || n > KB_HI) return;
+      const r = keyRect(n, CW), pad = r.black ? 1 : Math.max(2, r.w * 0.1), x = r.x + pad, w = r.w - 2 * pad;
+      c.globalAlpha = isNow || ev.st ? 1 : 0.88;
+      c.fillStyle = col; rrect(c, x, yt, w, yb - yt, Math.min(8, w / 3)); c.fill();
+      if (isNow) { c.globalAlpha = 1; c.lineWidth = 2.5; c.strokeStyle = '#ffffff'; c.stroke(); }
+      if (cfg.names !== 'off' && yb - yt > 18) {
+        c.globalAlpha = 1; c.fillStyle = '#141224'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+        fitFont(c, pcName(n), w - 4, Math.min(18, Math.max(10, w * 0.38)), 800);
+        c.fillText(pcName(n), x + w / 2, Math.min(yb, hitY) - 5);
+      }
+    });
+  }
+  c.restore(); c.globalAlpha = 1;
+  // hit line
+  const g = c.createLinearGradient(0, hitY - 26, 0, hitY); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, hc.glow);
+  c.fillStyle = g; c.fillRect(0, hitY - 26, CW, 26);
+  c.fillStyle = hc.main; c.fillRect(0, hitY, CW, 4);
+}
+
+/* ================= scrolling staff ================= */
+function drawStaff() {
+  const c = sx;
+  c.fillStyle = COL.paper; c.fillRect(0, 0, CW, CH);
+  c.fillStyle = HC().glow; c.fillRect(CUR - 1.1 * S, TOP - 4.6 * S, 2.2 * S, 13.2 * S);
+  c.strokeStyle = COL.staff; c.lineWidth = Math.max(1, S * 0.08);
+  for (let i = 0; i < 5; i++) line(c, 0, TOP + i * S, CW, TOP + i * S);
+  const tMin = now - (CUR + 3 * S) / PXE, tMax = now + (CW - CUR) / PXE + 2;
+  c.font = `600 ${0.95 * S}px Figtree, system-ui, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'top';
+  for (let m = Math.max(0, Math.floor(tMin / BAR)); m <= NB && m * BAR <= tMax + BAR; m++) {
+    const x = X(m * BAR) - 1.7 * S;
+    c.strokeStyle = COL.ink; c.lineWidth = Math.max(1, S * (m === NB ? 0.35 : 0.09));
+    line(c, x, TOP, x, BOT);
+    if (m < NB) { c.fillStyle = COL['ink-soft']; c.fillText(String(m + 1), x + 0.25 * S, 0.7 * S); }
+  }
+  const waitEv = playing && cfg.mode === 'wait' ? waitIdx : -2;
+  const nextEv = cfg.mode === 'wait' ? (playing ? waitIdx + 1 : lowerBound(RH, Math.max(now, partStart()))) : lowerBound(RH, now + 0.001);
+  for (let i = Math.max(0, lowerBound(ELS, tMin - BAR - 1)); i < ELS.length && ELS[i].t <= tMax; i++) drawEl(c, ELS[i], waitEv, nextEv);
+  const grd = c.createLinearGradient(PANEL, 0, PANEL + 1.6 * S, 0);
+  grd.addColorStop(0, COL.paper); grd.addColorStop(1, 'rgba(251,248,241,0)');
+  c.fillStyle = COL.paper; c.fillRect(0, 0, PANEL, CH);
+  c.fillStyle = grd; c.fillRect(PANEL, 0, 1.6 * S, CH);
+  c.strokeStyle = COL.staff; c.lineWidth = Math.max(1, S * 0.08);
+  for (let i = 0; i < 5; i++) line(c, 0.6 * S, TOP + i * S, PANEL, TOP + i * S);
+  c.strokeStyle = COL.ink; c.lineWidth = Math.max(1, S * 0.12); line(c, 0.6 * S, TOP, 0.6 * S, BOT);
+  c.fillStyle = COL.ink; c.strokeStyle = COL.ink;
+  const clefOk = CLEF === 'bass' ? glyph('\u{1D122}', 2.3 * S, TOP - 0.05 * S, 3.5 * S, c, 'top') : glyph('\u{1D11E}', 2.35 * S, TOP - 1.55 * S, 7.1 * S, c, 'top');
+  if (!clefOk) { c.font = `${3 * S}px serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(CLEF === 'bass' ? 'F' : 'G', 2.3 * S, BOT); }
+  const dias = (KEYSIG > 0 ? SHARP_DIA : FLAT_DIA).map(d => d - (CLEF === 'bass' ? 14 : 0));
+  for (let k = 0; k < Math.abs(KEYSIG); k++) accidental(c, KEYSIG > 0 ? 'sharp' : 'flat', 4.45 * S + k * 1.05 * S, yOf(dias[k]));
+  c.font = `800 ${2.55 * S}px Georgia, "Times New Roman", serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(String(SONG.beatsPerBar), TSX, TOP + 1.05 * S); c.fillText(String(SONG.beatUnit), TSX, TOP + 3.05 * S);
+  c.fillStyle = HC().main; c.fillRect(CUR - 0.12 * S, TOP - 4.4 * S, 0.24 * S, 12.8 * S);
+  c.beginPath(); c.moveTo(CUR - 0.6 * S, TOP - 4.6 * S); c.lineTo(CUR + 0.6 * S, TOP - 4.6 * S); c.lineTo(CUR, TOP - 3.7 * S); c.closePath(); c.fill();
+}
+// Simply-Piano-style hint: a bigger notehead with the note's name written inside it
+function hintHead(ctx, x, y, hollow, col, label) {
+  const rx = 1.0 * S, ry = 0.6 * S;
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  if (hollow) { ctx.fillStyle = COL.paper; ctx.fill(); ctx.lineWidth = Math.max(1.6, S * 0.17); ctx.strokeStyle = col; ctx.stroke(); }
+  else { ctx.fillStyle = col; ctx.fill(); }
+  ctx.fillStyle = hollow ? col : COL.paper; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  fitFont(ctx, label, rx * 1.72, Math.round(S * 0.82), 800);
+  ctx.fillText(label, x, y + S * 0.05);
+  ctx.fillStyle = col; ctx.strokeStyle = col;
+}
+function drawEl(c, el, waitEv, nextEv) {
+  const x = X(el.t);
+  const hints = cfg.names !== 'off', HX = hints ? 1.0 * S : 0.66 * S, SX = hints ? 0.97 * S : 0.6 * S;
+  if (el.r) {
+    c.fillStyle = COL.ink;
+    if (el.fm || el.ty === 'whole') { const cx = el.fm ? X(el.mi * BAR + BAR / 2) - 1.7 * S : x; c.fillRect(cx - 0.65 * S, TOP + S, 1.3 * S, 0.55 * S); }
+    else if (el.ty === 'half') c.fillRect(x - 0.65 * S, MID - 0.55 * S, 1.3 * S, 0.55 * S);
+    else if (el.ty === 'quarter') glyph('\u{1D13D}', x, MID, 2.9 * S, c, 'mid');
+    else glyph('\u{1D13E}', x, MID - 0.15 * S, 1.9 * S, c, 'mid');
+    if (el.dt) { c.beginPath(); c.arc(x + 1.0 * S, MID - 0.5 * S, 0.17 * S, 0, 7); c.fill(); }
+    return;
+  }
+  const ev = el.ev >= 0 ? RH[el.ev] : null;
+  const col = evColor(ev, el.ev === waitEv);
+  c.fillStyle = col; c.strokeStyle = col;
+  const ps = el.ps, ys = ps.map(p => yOf(p.dia));
+  c.lineWidth = Math.max(1.1, S * 0.1);
+  const LX = HX + 0.35 * S;
+  ps.forEach(p => {
+    for (let d = BASE + 10; d <= p.dia; d += 2) line(c, x - LX, yOf(d), x + LX, yOf(d));
+    for (let d = BASE - 2; d >= p.dia; d -= 2) line(c, x - LX, yOf(d), x + LX, yOf(d));
+  });
+  let k = 0;
+  for (let i = ps.length - 1; i >= 0; i--) { if (!ps[i].acc) continue; accidental(c, ps[i].acc, x - HX - 1.0 * S - k * 1.15 * S, ys[i]); k++; }
+  const hollow = el.ty === 'half' || el.ty === 'whole';
+  const struck = !(el.tie === 'stop' || el.tie === 'continue');
+  if (hints) {
+    ps.forEach((p, i) => hintHead(c, x, ys[i], hollow, col, noteName(p)));
+    if (struck && el.ev >= 0 && el.ev === nextEv && !(ev && ev.st)) {     // the next note to play gets a ring, like its key
+      const hm = HC().main; c.strokeStyle = hm; c.lineWidth = Math.max(2, S * 0.2);
+      ys.forEach(y => { c.beginPath(); c.ellipse(x, y, HX + 0.32 * S, 0.6 * S + 0.32 * S, 0, 0, Math.PI * 2); c.stroke(); });
+      c.strokeStyle = col;
+    }
+  } else ys.forEach(y => head(c, x, y, hollow));
+  if (el.dt) ps.forEach((p, i) => { const dy = (p.dia - BASE) % 2 === 0 ? -0.5 * S : 0; c.beginPath(); c.arc(x + HX + 0.5 * S, ys[i] + dy, 0.17 * S, 0, 7); c.fill(); });
+  if (el.ty !== 'whole') {
+    const g = el.grp, up = g ? g.up : el.up;
+    const topY = Math.min(...ys), botY = Math.max(...ys);
+    const sxp = up ? x + SX : x - SX;
+    const tip = g ? (up ? yOf(g.hi) - 3.3 * S : yOf(g.lo) + 3.3 * S) : (up ? topY - 3.4 * S : botY + 3.4 * S);
+    c.lineWidth = Math.max(1, S * 0.1);
+    line(c, sxp, up ? botY : topY, sxp, tip);
+    if ((el.ty === 'eighth' || el.ty === '16th') && !g) { flag(c, sxp, tip, up); if (el.ty === '16th') flag(c, sxp, tip + (up ? 0.9 : -0.9) * S, up); }
+    if (g && g[0] === el) {
+      const x2 = X(g[g.length - 1].t) + (up ? SX : -SX);
+      c.fillRect(Math.min(sxp, x2) - 0.05 * S, up ? tip : tip - 0.5 * S, Math.abs(x2 - sxp) + 0.1 * S, 0.5 * S);
+    }
+    if (el.next) {
+      const x2 = X(el.next.t), k2 = up ? 1 : -1;
+      c.lineWidth = Math.max(1, S * 0.09);
+      ys.forEach(y => { const y0 = y + k2 * 0.75 * S; c.beginPath(); c.moveTo(x + HX * 0.9, y0); c.quadraticCurveTo((x + x2) / 2, y0 + k2 * 1.0 * S, x2 - HX * 0.9, y0); c.stroke(); });
+    }
+  }
+  if (el.fer) {
+    const fy = Math.min(TOP, Math.min(...ys) - 3.6 * S) - 1.0 * S;
+    c.lineWidth = Math.max(1.2, S * 0.16); c.beginPath(); c.arc(x, fy, 0.95 * S, Math.PI, 2 * Math.PI); c.stroke();
+    c.beginPath(); c.arc(x, fy - 0.2 * S, 0.17 * S, 0, 7); c.fill();
+  }
+}
+
+/* ================= keyboard ================= */
+const held = new Map();
+function drawKeys() {
+  const c = kx, t = performance.now(), hc = HC();
+  c.fillStyle = COL['key-black']; c.fillRect(0, 0, KW, KH);
+  const { active, hint } = currentAndNext();
+  const pressed = new Set(held.values());
+  const fillFor = (m, black) => {
+    const f = flash.get(m);
+    if (f && f.until > t) return f.col === 'good' ? COL.good : f.col === 'bad' ? COL.bad : (black ? '#4b4870' : '#e7e3f2');
+    if (pressed.has(m)) return black ? '#4b4870' : '#e7e3f2';
+    if (active.has(m)) return hc.main;
+    return black ? COL['key-black'] : COL['key-white'];
+  };
+  const kw = KW / WHITES.length, named = cfg.names !== 'off';
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  WHITES.forEach(m => {
+    const r = keyRect(m);
+    c.fillStyle = fillFor(m, false); c.fillRect(r.x + 0.5, 0, r.w - 1, r.h - 1);
+    if (hint.has(m)) { c.strokeStyle = hc.main; c.lineWidth = 4; c.strokeRect(r.x + 3, 3, r.w - 6, r.h - 7); }
+    if (named && (active.has(m) || hint.has(m))) {
+      c.fillStyle = active.has(m) ? '#141224' : hc.deep;
+      fitFont(c, pcName(m), r.w - 6, Math.min(20, Math.max(11, kw * 0.36)), 800);
+      c.fillText(pcName(m), r.x + r.w / 2, r.h - (m % 12 === 0 ? 26 : 10));
+    }
+    if (m % 12 === 0) {       // landmarks to find the place on a real piano
+      const lab = m === 60 ? (cfg.names === 'letters' ? 'C central' : 'Do central') : (cfg.names === 'letters' ? 'C' : 'Do') + (m / 12 - 1);
+      c.fillStyle = active.has(m) ? '#141224' : '#8c88a3';
+      fitFont(c, lab, r.w - 4, 12, 700); c.fillText(lab, r.x + r.w / 2, r.h - 8);
+    }
+  });
+  for (let m = KB_LO; m <= KB_HI; m++) if (isBlack(m)) {
+    const r = keyRect(m);
+    c.fillStyle = fillFor(m, true); c.fillRect(r.x, 0, r.w, r.h);
+    if (hint.has(m)) { c.strokeStyle = hc.main; c.lineWidth = 4; c.strokeRect(r.x + 2, 2, r.w - 4, r.h - 4); }
+    if (named && (active.has(m) || hint.has(m))) {
+      c.fillStyle = active.has(m) ? '#141224' : hc.main;
+      fitFont(c, pcName(m), r.w - 4, Math.min(16, Math.max(9, kw * 0.3)), 800);
+      c.fillText(pcName(m), r.x + r.w / 2, r.h - 7);
+    }
+  }
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, KW, 3);
+}
+
+/* ================= loop ================= */
+let lastHint = '';
+function tick() {
+  if (SONG && !$('player').hidden) {
+    micTick();
+    if (playing) {
+      now = anchorSong + (actx.currentTime - anchorAudio) / spe();
+      if (cfg.mode === 'wait') {
+        const ev = RH[waitIdx];
+        if (ev && ev.t < partEnd() && now >= ev.t) {
+          now = ev.t; reanchor(); waiting = true;
+          if (cfg.guide && !micOn && lastGuided !== waitIdx) {     // let the note be heard once while waiting
+            lastGuided = waitIdx; ev.ns.forEach(n => voice(n, actx.currentTime + 0.01, 1.1, 0.3 / Math.sqrt(ev.ns.length)));
+          }
+        }
+      } else {
+        scheduleAudio();
+        if (inputMode !== 'off') {
+          const tol = tolE();
+          while (gradePtr < RH.length && RH[gradePtr].t + tol < now) { const ev = RH[gradePtr]; if (ev.st === 0 && ev.t >= partStart() && ev.t < partEnd()) ev.st = 2; gradePtr++; }
+        }
+      }
+      if (now >= partEnd() + 0.5) finishPart();
+      dirty = true;
+    }
+    if (flash.size) { const t = performance.now(); flash.forEach((f, m) => { if (f.until < t) flash.delete(m); }); dirty = true; }
+    if (dirty && CW) { cfg.view === 'cascade' ? drawCascade() : drawStaff(); drawKeys(); updateHud(); dirty = false; }
+  }
+  requestAnimationFrame(tick);
+}
+function updateHud() {
+  const bar = Math.max(1, Math.min(NB, Math.floor(Math.max(0, now) / BAR) + 1));
+  $('pos').textContent = `c. ${bar} / ${NB}`;
+  const ps = partStart(), pe = partEnd();
+  $('bar').style.width = `${Math.max(0, Math.min(1, (now - ps) / (pe - ps))) * 100}%`;
+  const evs = RH.filter(ev => ev.t >= ps && ev.t < pe), good = evs.filter(ev => ev.st === 1).length;
+  $('score').textContent = (cfg.mode === 'wait' || inputMode !== 'off') ? `✓ ${good}/${evs.length}` : '';
+  let main = '', sub = '', big = false;
+  if (cfg.mode === 'wait' && playing && waiting) {
+    const ev = RH[waitIdx];
+    if (ev) { main = 'Toca: ' + ev.ns.slice().reverse().map(pcName).join(' + '); sub = inputMode === 'off' ? 'y pulsa la pantalla para seguir' : ''; big = true; }
+  } else if (!playing && $('overlay').hidden) {
+    main = cfg.mode === 'wait' ? 'Pulsa ▶ · la música te espera en cada nota' : 'Pulsa ▶ · cuenta 1 compás antes de empezar';
+  }
+  const key = main + '|' + sub + '|' + big;
+  if (key !== lastHint) {
+    lastHint = key; const el = $('hint');
+    el.hidden = !main; el.classList.toggle('big', big); el.textContent = main;
+    if (sub) { const s = document.createElement('small'); s.textContent = sub; el.append(s); }
+  }
+}
+
+/* ================= library + routing ================= */
+let toastTimer = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
+function fmtTime(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function contourSvg(contour) {
+  // melody shape of the first bars, drawn as note bars on the paper (numbers only, no markup from data)
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 300 92'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+  if (!contour.length) return svg;
+  const tMax = Math.max(...contour.map(c => c[0])) + 2, lo = Math.min(...contour.map(c => c[1])), hi = Math.max(...contour.map(c => c[1]));
+  for (let i = 0; i < 5; i++) { const l = document.createElementNS(NS, 'line'); l.setAttribute('x1', 0); l.setAttribute('x2', 300); l.setAttribute('y1', 22 + i * 12); l.setAttribute('y2', 22 + i * 12); l.setAttribute('stroke', '#dcd8e6'); l.setAttribute('stroke-width', 1); svg.append(l); }
+  contour.forEach(([t, m], i) => {
+    const x = 10 + t / tMax * 280, y = 76 - (m - lo) / Math.max(1, hi - lo) * 58;
+    const nx = i + 1 < contour.length ? contour[i + 1][0] : t + 2;
+    const r = document.createElementNS(NS, 'rect');
+    r.setAttribute('x', x.toFixed(1)); r.setAttribute('y', (y - 3).toFixed(1)); r.setAttribute('width', Math.max(3, (nx - t) / tMax * 280 - 2).toFixed(1)); r.setAttribute('height', 6); r.setAttribute('rx', 3);
+    r.setAttribute('fill', i % 7 === 0 ? '#f59b1f' : '#26233d'); svg.append(r);
+  });
+  return svg;
+}
+function renderLibrary() {
+  const box = $('songs'); box.textContent = '';
+  if (!CATALOG.length) { const p = document.createElement('p'); p.className = 'msg'; p.textContent = 'Todavía no hay canciones.'; box.append(p); return; }
+  CATALOG.forEach(s => {
+    const b = document.createElement('button'); b.className = 'song';
+    const cov = document.createElement('div'); cov.className = 'cover'; cov.append(contourSvg(s.contour || []));
+    const h = document.createElement('h2'); h.textContent = s.title;
+    const by = document.createElement('div'); by.className = 'by'; by.textContent = s.artist;
+    const facts = document.createElement('div'); facts.className = 'facts';
+    [['hand', (s.hands || []).includes('lh') ? 'Las dos manos' : 'Mano derecha'], ['', s.keyName], ['', s.meter], ['', `♩ = ${s.bpm}`], ['', `${s.bars} compases · ${fmtTime(s.seconds)}`]].forEach(([cls, txt]) => {
+      if (!txt) return; const sp = document.createElement('span'); if (cls) sp.className = cls; sp.textContent = txt; facts.append(sp);
+    });
+    const txt = document.createElement('div'); txt.append(h, by);
+    b.append(cov, txt, facts);
+    b.addEventListener('click', () => { location.hash = s.id; });
+    box.append(b);
+  });
+}
+async function openSong(id) {
+  const meta = CATALOG.find(s => s.id === id);
+  if (!meta) { showLibrary(); return; }
+  if (!SONG || SONG.id !== id) {
+    try {
+      const r = await fetch('songs/' + meta.file, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(r.status);
+      SONG = await r.json();
+    } catch (e) { toast('No se ha podido cargar la canción. Comprueba la conexión y vuelve a intentarlo.'); showLibrary(); return; }
+  }
+  pause(); setupSong(SONG);
+  cfg.part = Number.isInteger(cfg.parts[SONG.id]) && cfg.parts[SONG.id] < PARTS.length ? cfg.parts[SONG.id] : 0;
+  $('library').hidden = true; $('player').hidden = false; $('overlay').hidden = true;
+  showHandUi(); syncView(); renderParts(); syncModeButtons(); fitKeyboard(); resetPart(); layout();
+}
+function showHandUi() {
+  $('handSeg').hidden = !SONG.lhScore;
+  $('hR').setAttribute('aria-pressed', String(HAND === 'rh')); $('hL').setAttribute('aria-pressed', String(HAND === 'lh'));
+  $('player').dataset.hand = HAND;
+  $('tAcomp').textContent = HAND === 'lh' ? 'Mano der.' : 'Mano izq.';
+  $('songTitle').textContent = SONG.title;
+  const sub = $('songSub'); sub.textContent = `${SONG.artist} · `;
+  const b = document.createElement('b'); b.textContent = HAND === 'lh' ? 'mano izquierda' : 'mano derecha';
+  sub.append(b, ` · ♩ = ${SONG.bpm}` + (SONG.keyName ? ` · ${SONG.keyName}` : ''));
+  dirty = true;
+}
+function setHand(h) {
+  if (h === HAND) return;
+  const was = playing; pause(); cfg.hand = h; persist();
+  setupSong(SONG); showHandUi(); fitKeyboard(); resetPart(); layout(); $('overlay').hidden = true;
+  if (was) play();
+}
+function syncView() {
+  $('player').dataset.view = cfg.view;
+  $('vCasc').setAttribute('aria-pressed', String(cfg.view === 'cascade')); $('vStaff').setAttribute('aria-pressed', String(cfg.view === 'staff'));
+  dirty = true;
+}
+function setView(v) { cfg.view = v; persist(); syncView(); requestAnimationFrame(layout); }
+function showLibrary() {
+  if (playing) pause();
+  stopMic(); stopMidi(); inputMode = 'off'; $('input').value = 'off'; closeMore();
+  $('player').hidden = true; $('library').hidden = false;
+}
+function route() {
+  const id = decodeURIComponent(location.hash.replace(/^#/, ''));
+  if (id && CATALOG.some(s => s.id === id)) openSong(id); else showLibrary();
+}
+
+/* ================= wiring ================= */
+function renderParts() {
+  const box = $('parts'); box.textContent = '';
+  PARTS.forEach((p, i) => {
+    const b = document.createElement('button'); b.className = 'chip'; b.setAttribute('aria-pressed', String(i === cfg.part));
+    const n = document.createElement('b'); n.textContent = p.n;
+    const s = document.createElement('span'); s.textContent = `c. ${p.a}–${p.b}`;
+    b.append(n, s); b.addEventListener('click', () => selectPart(i)); box.append(b);
+  });
+}
+function selectPart(i) { const was = playing; pause(); cfg.part = i; persist(); renderParts(); fitKeyboard(); resetPart(); $('overlay').hidden = true; if (was) play(); }
+function syncModeButtons() { $('mTempo').setAttribute('aria-pressed', String(cfg.mode === 'tempo')); $('mWait').setAttribute('aria-pressed', String(cfg.mode === 'wait')); }
+function setMode(m) { const was = playing; pause(); cfg.mode = m; persist(); syncModeButtons(); resetPart(); $('overlay').hidden = true; if (was) play(); }
+function bindToggle(id, key) {
+  const b = $(id); b.setAttribute('aria-pressed', String(cfg[key]));
+  b.addEventListener('click', () => { cfg[key] = !cfg[key]; b.setAttribute('aria-pressed', String(cfg[key])); persist(); dirty = true; });
+}
+function setTempoLabel() { $('tempoOut').textContent = SONG ? `${cfg.tempo} % · ♩ = ${Math.round(SONG.bpm * cfg.tempo / 100)}` : `${cfg.tempo} %`; }
+function closeMore() { $('more').hidden = true; $('moreBtn').setAttribute('aria-expanded', 'false'); }
+
+$('back').addEventListener('click', () => { location.hash = ''; showLibrary(); });
+$('play').addEventListener('click', () => { playing ? pause() : play(); });
+$('restart').addEventListener('click', () => { const was = playing; pause(); resetPart(); $('overlay').hidden = true; if (was) play(); });
+$('hR').addEventListener('click', () => setHand('rh'));
+$('hL').addEventListener('click', () => setHand('lh'));
+$('mTempo').addEventListener('click', () => setMode('tempo'));
+$('mWait').addEventListener('click', () => setMode('wait'));
+$('vCasc').addEventListener('click', () => setView('cascade'));
+$('vStaff').addEventListener('click', () => setView('staff'));
+$('ovAgain').addEventListener('click', () => { resetPart(); play(); });
+$('ovNext').addEventListener('click', () => { selectPart(Math.min(PARTS.length - 1, cfg.part + 1)); play(); });
+bindToggle('tGuide', 'guide'); bindToggle('tAcomp', 'acomp'); bindToggle('tMetro', 'metro'); bindToggle('tLoop', 'loop');
+$('moreBtn').addEventListener('click', e => { e.stopPropagation(); const open = $('more').hidden; $('more').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); });
+document.addEventListener('pointerdown', e => { if (!$('more').hidden && !$('more').contains(e.target) && !$('moreBtn').contains(e.target)) closeMore(); });
+/* LuJo as its own installable site (GitHub Pages): an "Instalar" button, and fullscreen comes from the
+   installed app itself. Inside claude.ai none of this fires; there the library points to the site instead. */
+const WEB_URL = 'https://jaslan93.github.io/lujo/';
+const APP_FULL = matchMedia('(display-mode: fullscreen)').matches;
+const APP_INSTALLED = APP_FULL || matchMedia('(display-mode: standalone)').matches;
+let installEv = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('installBtn').hidden = APP_INSTALLED; });
+window.addEventListener('appinstalled', () => { installEv = null; $('installBtn').hidden = true; toast('LuJo ya está en tu pantalla de inicio: ábrela desde su icono.'); });
+$('installBtn').addEventListener('click', async () => {
+  if (!installEv) return;
+  installEv.prompt(); try { await installEv.userChoice; } catch (e) { }
+  installEv = null; $('installBtn').hidden = true;
+});
+if (WEB_URL && location.origin !== new URL(WEB_URL).origin) { $('getAppLink').href = WEB_URL; $('getApp').hidden = false; }
+if (document.fullscreenEnabled && !APP_FULL) {
+  $('fsBtn').hidden = false;
+  $('fsBtn').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+    else document.documentElement.requestFullscreen().catch(() => toast('Aquí no se puede poner en pantalla completa.'));
+    closeMore();
+  });
+}
+$('tempo').value = cfg.tempo;
+$('tempo').addEventListener('input', e => {
+  if (playing) now = anchorSong + (actx.currentTime - anchorAudio) / spe();
+  cfg.tempo = +e.target.value; setTempoLabel(); persist();
+  if (playing) { reanchor(); silenceAll(); syncPointers(); }
+});
+$('names').value = cfg.names;
+$('names').addEventListener('change', e => { cfg.names = e.target.value; persist(); layout(); });
+$('input').addEventListener('change', async e => {
+  const v = e.target.value;
+  stopMic(); stopMidi(); inputMode = 'off';
+  let ok = v === 'off';
+  if (v === 'mic') ok = await startMic();
+  if (v === 'midi') ok = await startMidi();
+  inputMode = ok ? v : 'off'; e.target.value = inputMode; dirty = true;
+});
+document.addEventListener('keydown', e => {
+  if ($('player').hidden) return;
+  const tag = document.activeElement.tagName;
+  if (e.code === 'Space' && !/INPUT|SELECT|BUTTON/.test(tag)) { e.preventDefault(); playing ? pause() : play(); }
+  else if (['ArrowRight', 'Enter', 'PageDown', 'ArrowDown'].includes(e.key) && !/INPUT|SELECT|BUTTON/.test(tag)) { e.preventDefault(); advanceWait(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
+keys.addEventListener('pointerdown', e => {
+  e.preventDefault(); keys.setPointerCapture(e.pointerId);
+  const r = keys.getBoundingClientRect(), m = keyAt(e.clientX - r.left, e.clientY - r.top);
+  held.set(e.pointerId, m); ensureAudio(); voice(m, actx.currentTime + 0.005, 0.9, 0.34);
+  onInputNote(m, 'touch'); dirty = true;
+});
+const release = e => { if (held.delete(e.pointerId)) dirty = true; };
+keys.addEventListener('pointerup', release); keys.addEventListener('pointercancel', release);
+let drag = null;   // paused: drag to look around · "Paso a paso": tap to go on
+staff.addEventListener('pointerdown', e => {
+  if (playing && cfg.mode === 'wait') { advanceWait(); return; }
+  if (playing) return;
+  drag = { x: e.clientX, y: e.clientY, now }; staff.setPointerCapture(e.pointerId);
+});
+staff.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const t = cfg.view === 'cascade' ? drag.now + (e.clientY - drag.y) / CPXE : drag.now - (e.clientX - drag.x) / PXE;
+  now = Math.max(-BAR, Math.min(NB * BAR, t)); dirty = true;
+});
+const endDrag = () => { drag = null; };
+staff.addEventListener('pointerup', endDrag); staff.addEventListener('pointercancel', endDrag);
+new ResizeObserver(() => layout()).observe($('stage'));
+new ResizeObserver(() => layout()).observe($('keysWrap'));
+window.addEventListener('hashchange', route);
+
+readColors(); syncView();
+if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('40px "Noto Music"', '\u{1D11E}\u{1D122}\u{1D13D}'), document.fonts.load('700 16px Figtree')]).then(() => { glyphCache.clear(); dirty = true; }).catch(() => { });
+(async () => {
+  try {
+    const r = await fetch('songs/index.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(r.status);
+    CATALOG = (await r.json()).songs || [];
+  } catch (e) { CATALOG = []; const box = $('songs'); box.textContent = ''; const p = document.createElement('p'); p.className = 'msg'; p.textContent = 'No se ha podido cargar la lista de canciones. Comprueba la conexión y recarga.'; box.append(p); return; }
+  renderLibrary(); setTempoLabel(); route();
+})();
+window.__atril = { seek(t) { now = t; dirty = true; }, get now() { return now; } };
+requestAnimationFrame(tick);
+</script>
+<script>
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
+</script>
+</body>
+</html>
