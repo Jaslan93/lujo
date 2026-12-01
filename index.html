@@ -238,6 +238,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
       <div class="row">
         <button class="tog" id="tMetro" aria-pressed="false">Metrónomo</button>
         <button class="tog" id="tLoop" aria-pressed="false">Repetir parte</button>
+        <button class="tog" id="tRubato" aria-pressed="true" title="La guía suena con las pequeñas libertades de tiempo del pianista del vídeo" hidden>Rubato del vídeo</button>
       </div>
       <label class="field">Pistas: nombre dentro de cada nota
         <select class="sel" id="names">
@@ -308,23 +309,24 @@ function setupSong(song) {
   // RH = what you play (drawn, graded): one hand, or both merged by onset. LH = the other hand (accompaniment)
   HAND = (cfg.hand === 'lh' || cfg.hand === 'both') && song.lhScore ? cfg.hand : 'rh';
   // each hand's own events with their fingers (1 = thumb … 5 = little finger; 0 = unknown), for the hand shadow
-  const handEvs = h => (song[h] || []).map(([t, d, ns], i) => ({ t, d, ns, h, fs: ((song[h + 'F'] || [])[i] || []).slice() }));
+  const handEvs = h => (song[h] || []).map(([t, d, ns], i) => ({ t, d, ns, h, fs: ((song[h + 'F'] || [])[i] || []).slice(), vs: ((song[h + 'V'] || [])[i] || []).slice(), xs: ((song[h + 'X'] || [])[i] || []).slice() }));
   HANDEVS = { rh: handEvs('rh'), lh: handEvs('lh') };
   Object.values(HANDEVS).forEach(evs => evs.forEach(e => { while (e.fs.length < e.ns.length) e.fs.push(0); }));
   HAS_FINGERS = !!(song.rhF || song.lhF);
-  const graded = e => ({ t: e.t, d: e.d, ns: e.ns.slice(), hs: e.ns.map(() => e.h), fs: e.fs.slice(), st: 0, hit: new Set() });   // st: 0 pending, 1 good, 2 missed
+  const graded = e => ({ t: e.t, d: e.d, ns: e.ns.slice(), hs: e.ns.map(() => e.h), fs: e.fs.slice(), vs: e.vs.slice(), xs: e.xs.slice(), st: 0, hit: new Set() });   // st: 0 pending, 1 good, 2 missed
   if (HAND === 'both') {
     const byT = new Map();
     [...HANDEVS.rh, ...HANDEVS.lh].forEach(e => {
       const ev = byT.get(e.t);
       if (!ev) { byT.set(e.t, graded(e)); return; }
-      ev.d = Math.max(ev.d, e.d); ev.ns.push(...e.ns); ev.hs.push(...e.ns.map(() => e.h)); ev.fs.push(...e.fs);
+      ev.d = Math.max(ev.d, e.d); ev.ns.push(...e.ns); ev.hs.push(...e.ns.map(() => e.h)); ev.fs.push(...e.fs); ev.vs.push(...e.vs); ev.xs.push(...e.xs);
     });
     RH = [...byT.values()].sort((a, b) => a.t - b.t);
     LH = [];
   } else {
     RH = HANDEVS[HAND].map(graded);
-    LH = (HAND === 'lh' ? song.rh : song.lh || []).map(([t, d, ns]) => ({ t, ns }));
+    const oh = HAND === 'lh' ? 'rh' : 'lh';
+    LH = (song[oh] || []).map(([t, d, ns], i) => ({ t, ns, vs: (song[oh + 'V'] || [])[i] || [], xs: (song[oh + 'X'] || [])[i] || [] }));
     LH.forEach((e, i) => {     // accompaniment rings until the next chord; a bass note holds to the end of its bar
       const nx = i + 1 < LH.length ? LH[i + 1].t : e.t + BAR;
       const bass = Math.min(...e.ns) < 52;
@@ -337,7 +339,7 @@ function setupSong(song) {
     const st = { hand: h, clef: h === 'lh' ? 'bass' : 'treble', base: h === 'lh' ? 18 : 30, els: [], lo: 99, hi: 0 };
     const midd = st.base + 4, els = st.els;
     (h === 'lh' ? song.lhScore : song.score).forEach((ms, mi) => ms.forEach(e => {
-      const el = Object.assign({ t: mi * BAR + Math.round(e.o * 2), mi }, e);
+      const el = Object.assign({ t: mi * BAR + e.o * 2, mi }, e);       // a 32nd-note grid is possible
       if (!e.r) {
         el.ps = e.p.map(([s, oc, midi, acc]) => {
           const si = STEPS.indexOf(s);
@@ -398,12 +400,12 @@ const cfg = {
   mode: sv.mode === 'wait' ? 'wait' : 'tempo', tempo: sv.tempo >= 10 && sv.tempo <= 100 ? sv.tempo : 40,
   guide: sv.guide !== false, acomp: sv.acomp !== false, metro: !!sv.metro, loop: !!sv.loop,
   names: ['solfa', 'letters', 'off'].includes(sv.names) ? sv.names : 'solfa', hand: ['lh', 'both'].includes(sv.hand) ? sv.hand : 'rh',
-  view: sv.view === 'cascade' ? 'cascade' : 'staff', fingers: sv.fingers !== false,
+  view: sv.view === 'cascade' ? 'cascade' : 'staff', fingers: sv.fingers !== false, rubato: sv.rubato !== false,
   parts: sv.parts && typeof sv.parts === 'object' ? sv.parts : {}, part: 0,
 };
 function persist() {
   if (SONG) cfg.parts[SONG.id] = cfg.part;
-  store.set({ mode: cfg.mode, tempo: cfg.tempo, guide: cfg.guide, acomp: cfg.acomp, metro: cfg.metro, loop: cfg.loop, names: cfg.names, hand: cfg.hand, view: cfg.view, fingers: cfg.fingers, parts: cfg.parts });
+  store.set({ mode: cfg.mode, tempo: cfg.tempo, guide: cfg.guide, acomp: cfg.acomp, metro: cfg.metro, loop: cfg.loop, names: cfg.names, hand: cfg.hand, view: cfg.view, fingers: cfg.fingers, rubato: cfg.rubato, parts: cfg.parts });
 }
 
 /* ================= state ================= */
@@ -413,6 +415,18 @@ let inputMode = 'off', micOn = false, dirty = true;
 const partStart = () => (PARTS[cfg.part].a - 1) * BAR;
 const partEnd = () => PARTS[cfg.part].b * BAR;
 const spe = () => (60 / SONG.bpm / 2) * 100 / cfg.tempo;   // seconds per eighth at the chosen tempo
+// songs transcribed from the recording carry each note's loudness (1-127): the melody sings over the rest
+// ...the pianist's rubato: each note a little early or late against the beat, as in the video (± 0.35 eighths)
+const rub = (ev, k) => cfg.rubato && ev.xs && ev.xs[k] ? Math.max(-0.35, Math.min(0.35, ev.xs[k])) : 0;
+const velGain = (v, base) => v ? base * (0.25 + Math.pow(v / 96, 1.8)) : base;
+// ...and the pianist's pedal: a note keeps ringing until the pedal is lifted (spans in eighths, sorted)
+function soundLen(t, d) {
+  const P = SONG && SONG.pedal; if (!P || !P.length) return d;
+  const end = t + d; let lo = 0, hi = P.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (P[m][1] < end) lo = m + 1; else hi = m; }
+  const sp = P[lo];
+  return sp && sp[0] <= end ? Math.max(d, Math.min(sp[1] - t, d + 2 * BAR)) : d;
+}
 
 /* ================= audio ================= */
 let actx = null, master = null, wave = null;
@@ -459,16 +473,16 @@ function silenceAll() {
 const timeAt = t => anchorAudio + (t - anchorSong) * spe();
 function reanchor() { anchorSong = now; anchorAudio = actx ? actx.currentTime : 0; }
 function scheduleAudio() {
-  const horizon = now + 0.22 / spe(), ps = partStart(), pe = partEnd();
+  const horizon = now + 0.22 / spe() + 0.35, ps = partStart(), pe = partEnd();   // + room for notes played a bit early
   while (rhPtr < RH.length && RH[rhPtr].t < horizon) {
     const ev = RH[rhPtr++];
     if (ev.t < now - 0.05 || ev.t < ps || ev.t >= pe) continue;
-    if (cfg.guide && !micOn) ev.ns.forEach(n => voice(n, timeAt(ev.t), ev.d * spe(), 0.32 / Math.sqrt(ev.ns.length)));
+    if (cfg.guide && !micOn) ev.ns.forEach((n, k) => voice(n, timeAt(ev.t + rub(ev, k)), soundLen(ev.t, ev.d) * spe(), velGain(ev.vs[k], 0.32) / Math.sqrt(ev.ns.length)));
   }
   while (lhPtr < LH.length && LH[lhPtr].t < horizon) {
     const ev = LH[lhPtr++];
     if (ev.t < now - 0.05 || ev.t < ps || ev.t >= pe) continue;
-    if (cfg.acomp) ev.ns.forEach(n => voice(n, timeAt(ev.t), ev.d * spe(), (n < 52 ? 0.22 : 0.17) / Math.sqrt(ev.ns.length)));
+    if (cfg.acomp) ev.ns.forEach((n, k) => voice(n, timeAt(ev.t + rub(ev, k)), soundLen(ev.t, ev.d) * spe(), velGain(ev.vs[k], n < 52 ? 0.22 : 0.17) / Math.sqrt(ev.ns.length)));
   }
   while (clickT < horizon) {
     if (clickT >= now - 0.05 && clickT < pe && (cfg.metro || clickT < ps)) click(timeAt(clickT), ((clickT % BAR) + BAR) % BAR === 0);
@@ -940,6 +954,8 @@ function drawEl(c, el, waitEv, nextEv) {
     if (el.fm || el.ty === 'whole') { const cx = el.fm ? X(el.mi * BAR + BAR / 2) - 1.7 * S : x; c.fillRect(cx - 0.65 * S, TOP + S, 1.3 * S, 0.55 * S); }
     else if (el.ty === 'half') c.fillRect(x - 0.65 * S, MID - 0.55 * S, 1.3 * S, 0.55 * S);
     else if (el.ty === 'quarter') glyph('\u{1D13D}', x, MID, 2.9 * S, c, 'mid');
+    else if (el.ty === '16th') glyph('\u{1D13F}', x, MID + 0.35 * S, 2.9 * S, c, 'mid');
+    else if (el.ty === '32nd') glyph('\u{1D140}', x, MID + 0.35 * S, 3.9 * S, c, 'mid');
     else glyph('\u{1D13E}', x, MID - 0.15 * S, 1.9 * S, c, 'mid');
     if (el.dt) { c.beginPath(); c.arc(x + 1.0 * S, MID - 0.5 * S, 0.17 * S, 0, 7); c.fill(); }
     return;
@@ -974,10 +990,24 @@ function drawEl(c, el, waitEv, nextEv) {
     const tip = g ? (up ? yOf(g.hi) - 3.3 * S : yOf(g.lo) + 3.3 * S) : (up ? topY - 3.4 * S : botY + 3.4 * S);
     c.lineWidth = Math.max(1, S * 0.1);
     line(c, sxp, up ? botY : topY, sxp, tip);
-    if ((el.ty === 'eighth' || el.ty === '16th') && !g) { flag(c, sxp, tip, up); if (el.ty === '16th') flag(c, sxp, tip + (up ? 0.9 : -0.9) * S, up); }
+    const nFlags = { eighth: 1, '16th': 2, '32nd': 3, '64th': 4 }[el.ty] || 0;
+    if (nFlags && !g) for (let k = 0; k < nFlags; k++) flag(c, sxp, tip + (up ? 0.9 : -0.9) * S * k, up);
     if (g && g[0] === el) {
       const x2 = X(g[g.length - 1].t) + (up ? SX : -SX);
       c.fillRect(Math.min(sxp, x2) - 0.05 * S, up ? tip : tip - 0.5 * S, Math.abs(x2 - sxp) + 0.1 * S, 0.5 * S);
+    }
+    if (g && el.bms) {          // 16ths / 32nds: a second / third beam to the next note, or a stub
+      const i = g.indexOf(el), nx = g[i + 1];
+      for (let L = 1; L < el.bms.length; L++) {
+        const y = up ? tip + L * 0.8 * S : tip - 0.5 * S - L * 0.8 * S, bt = el.bms[L];
+        if ((bt === 'start' || bt === 'continue') && nx) {
+          const xn = X(nx.t) + (up ? SX : -SX);
+          c.fillRect(Math.min(sxp, xn) - 0.05 * S, y, Math.abs(xn - sxp) + 0.1 * S, 0.5 * S);
+        } else if (bt === 'partial') {
+          const dx = (i === 0 ? 1 : -1) * 1.1 * S;
+          c.fillRect(Math.min(sxp, sxp + dx), y, Math.abs(dx), 0.5 * S);
+        }
+      }
     }
     if (el.next) {
       const x2 = X(el.next.t), k2 = up ? 1 : -1;
@@ -1159,7 +1189,7 @@ function tick() {
         if (ev && ev.t < partEnd() && now >= ev.t) {
           now = ev.t; reanchor(); waiting = true;
           if (cfg.guide && !micOn && lastGuided !== waitIdx) {     // let the note be heard once while waiting
-            lastGuided = waitIdx; ev.ns.forEach(n => voice(n, actx.currentTime + 0.01, 1.1, 0.3 / Math.sqrt(ev.ns.length)));
+            lastGuided = waitIdx; ev.ns.forEach((n, k) => voice(n, actx.currentTime + 0.01, 1.1, velGain(ev.vs[k], 0.3) / Math.sqrt(ev.ns.length)));
           }
         }
       } else {
@@ -1270,6 +1300,7 @@ function showHandUi() {
   $('tAcomp').textContent = HAND === 'lh' ? 'Mano der.' : 'Mano izq.';
   $('tAcomp').hidden = HAND === 'both';         // nothing left to accompany you
   $('tFing').hidden = !HAS_FINGERS;
+  $('tRubato').hidden = !(SONG.rhX || SONG.lhX);
   $('player').dataset.fingers = showFingers() ? 'on' : 'off';
   $('songTitle').textContent = SONG.title;
   const sub = $('songSub'); sub.textContent = `${SONG.artist} · `;
@@ -1338,7 +1369,7 @@ $('vCasc').addEventListener('click', () => setView('cascade'));
 $('vStaff').addEventListener('click', () => setView('staff'));
 $('ovAgain').addEventListener('click', () => { resetPart(); play(); });
 $('ovNext').addEventListener('click', () => { selectPart(Math.min(PARTS.length - 1, cfg.part + 1)); play(); });
-bindToggle('tGuide', 'guide'); bindToggle('tAcomp', 'acomp'); bindToggle('tMetro', 'metro'); bindToggle('tLoop', 'loop');
+bindToggle('tGuide', 'guide'); bindToggle('tAcomp', 'acomp'); bindToggle('tMetro', 'metro'); bindToggle('tLoop', 'loop'); bindToggle('tRubato', 'rubato');
 $('moreBtn').addEventListener('click', e => { e.stopPropagation(); const open = $('more').hidden; $('more').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); });
 document.addEventListener('pointerdown', e => { if (!$('more').hidden && !$('more').contains(e.target) && !$('moreBtn').contains(e.target)) closeMore(); });
 /* LuJo as its own installable site (GitHub Pages): an "Instalar" button, and fullscreen comes from the
