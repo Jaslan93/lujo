@@ -369,6 +369,7 @@ function setupSong(song) {
   };
   STAVES = HAND === 'both' ? [makeStaff('rh'), makeStaff('lh')] : [makeStaff(HAND)];
   useStaff(STAVES[0]);
+  useTempoMap();
   Object.keys(handPose).forEach(h => { handPose[h] = null; });
   setTempoLabel();
 }
@@ -442,6 +443,7 @@ function ensureAudio() {
   wave = actx.createPeriodicWave(new Float32Array(amps.length), new Float32Array(amps));
 }
 function voice(m, when, dur, vel) {
+  when = Math.max(when, actx.currentTime);      // a note meant for a moment already gone (early rubato, a late frame) sounds now
   const f = 440 * Math.pow(2, (m - 69) / 12);
   const o = actx.createOscillator(); o.setPeriodicWave(wave); o.frequency.value = f;
   const flt = actx.createBiquadFilter(); flt.type = 'lowpass'; flt.Q.value = 0.4;
@@ -459,6 +461,7 @@ function voice(m, when, dur, vel) {
   o.onended = () => { voices.delete(v); try { r.disconnect(); } catch (e) { } };
 }
 function click(when, strong) {
+  when = Math.max(when, actx.currentTime);
   const o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = strong ? 1760 : 1175;
   const g = actx.createGain();
   g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(strong ? 0.32 : 0.22, when + 0.002);
@@ -470,19 +473,37 @@ function silenceAll() {
   const t = actx.currentTime;
   voices.forEach(v => { try { v.r.gain.cancelScheduledValues(t); v.r.gain.setTargetAtTime(0.0001, t, 0.03); v.o.stop(t + 0.25); } catch (e) { } });
 }
-const timeAt = t => anchorAudio + (t - anchorSong) * spe();
+// The pianist's own tempo. Songs transcribed from a live performance carry a tempo map ([eighths, seconds]
+// anchors): secAt(t) = seconds from the start at 100 % speed, posAt = its inverse. Without a map, or with
+// "Rubato del vídeo" off, time is even. The cursor, the notes and the metronome all follow it.
+let TMAP = null;
+function useTempoMap() { const m = SONG && SONG.tempoMap; TMAP = cfg.rubato && m && m.length > 2 ? m : null; }
+const baseSpe = () => 60 / SONG.bpm / 2;
+function mapLerp(m, a, b, x) {          // piecewise-linear lookup from column a to column b, even tempo outside
+  const n = m.length, k = b ? baseSpe() : 1 / baseSpe();
+  if (x <= m[0][a]) return m[0][b] + (x - m[0][a]) * k;
+  if (x >= m[n - 1][a]) return m[n - 1][b] + (x - m[n - 1][a]) * k;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const c = (lo + hi) >> 1; if (m[c][a] <= x) lo = c; else hi = c; }
+  return m[lo][b] + (x - m[lo][a]) * (m[hi][b] - m[lo][b]) / (m[hi][a] - m[lo][a]);
+}
+const secAt = t => TMAP ? mapLerp(TMAP, 0, 1, t) : t * baseSpe();
+const posAt = s => TMAP ? mapLerp(TMAP, 1, 0, s) : s / baseSpe();
+const timeAt = t => anchorAudio + (secAt(t) - secAt(anchorSong)) * 100 / cfg.tempo;
+const nowAt = () => posAt(secAt(anchorSong) + (actx.currentTime - anchorAudio) * cfg.tempo / 100);
+const durAt = (t, len) => (secAt(t + len) - secAt(t)) * 100 / cfg.tempo;
 function reanchor() { anchorSong = now; anchorAudio = actx ? actx.currentTime : 0; }
 function scheduleAudio() {
   const horizon = now + 0.22 / spe() + 0.35, ps = partStart(), pe = partEnd();   // + room for notes played a bit early
   while (rhPtr < RH.length && RH[rhPtr].t < horizon) {
     const ev = RH[rhPtr++];
     if (ev.t < now - 0.05 || ev.t < ps || ev.t >= pe) continue;
-    if (cfg.guide && !micOn) ev.ns.forEach((n, k) => voice(n, timeAt(ev.t + rub(ev, k)), soundLen(ev.t, ev.d) * spe(), velGain(ev.vs[k], 0.32) / Math.sqrt(ev.ns.length)));
+    if (cfg.guide && !micOn) ev.ns.forEach((n, k) => voice(n, timeAt(ev.t + rub(ev, k)), durAt(ev.t, soundLen(ev.t, ev.d)), velGain(ev.vs[k], 0.32) / Math.sqrt(ev.ns.length)));
   }
   while (lhPtr < LH.length && LH[lhPtr].t < horizon) {
     const ev = LH[lhPtr++];
     if (ev.t < now - 0.05 || ev.t < ps || ev.t >= pe) continue;
-    if (cfg.acomp) ev.ns.forEach((n, k) => voice(n, timeAt(ev.t + rub(ev, k)), soundLen(ev.t, ev.d) * spe(), velGain(ev.vs[k], n < 52 ? 0.22 : 0.17) / Math.sqrt(ev.ns.length)));
+    if (cfg.acomp) ev.ns.forEach((n, k) => voice(n, timeAt(ev.t + rub(ev, k)), durAt(ev.t, soundLen(ev.t, ev.d)), velGain(ev.vs[k], n < 52 ? 0.22 : 0.17) / Math.sqrt(ev.ns.length)));
   }
   while (clickT < horizon) {
     if (clickT >= now - 0.05 && clickT < pe && (cfg.metro || clickT < ps)) click(timeAt(clickT), ((clickT % BAR) + BAR) % BAR === 0);
@@ -1180,10 +1201,11 @@ function drawHand(c, h) {
 /* ================= loop ================= */
 let lastHint = '';
 function tick() {
+  requestAnimationFrame(tick);                    // first: one bad frame must never stop the app
   if (SONG && !$('player').hidden) {
     micTick();
     if (playing) {
-      now = anchorSong + (actx.currentTime - anchorAudio) / spe();
+      now = nowAt();
       if (cfg.mode === 'wait') {
         const ev = RH[waitIdx];
         if (ev && ev.t < partEnd() && now >= ev.t) {
@@ -1205,7 +1227,6 @@ function tick() {
     if (flash.size) { const t = performance.now(); flash.forEach((f, m) => { if (f.until < t) flash.delete(m); }); dirty = true; }
     if (dirty && CW) { dirty = false; cfg.view === 'cascade' ? drawCascade() : drawStaff(); drawKeys(); updateHud(); }   // drawing may ask for another frame (the hand gliding)
   }
-  requestAnimationFrame(tick);
 }
 function updateHud() {
   const bar = Math.max(1, Math.min(NB, Math.floor(Math.max(0, now) / BAR) + 1));
@@ -1300,7 +1321,7 @@ function showHandUi() {
   $('tAcomp').textContent = HAND === 'lh' ? 'Mano der.' : 'Mano izq.';
   $('tAcomp').hidden = HAND === 'both';         // nothing left to accompany you
   $('tFing').hidden = !HAS_FINGERS;
-  $('tRubato').hidden = !(SONG.rhX || SONG.lhX);
+  $('tRubato').hidden = !(SONG.rhX || SONG.lhX || SONG.tempoMap);
   $('player').dataset.fingers = showFingers() ? 'on' : 'off';
   $('songTitle').textContent = SONG.title;
   const sub = $('songSub'); sub.textContent = `${SONG.artist} · `;
@@ -1370,6 +1391,7 @@ $('vStaff').addEventListener('click', () => setView('staff'));
 $('ovAgain').addEventListener('click', () => { resetPart(); play(); });
 $('ovNext').addEventListener('click', () => { selectPart(Math.min(PARTS.length - 1, cfg.part + 1)); play(); });
 bindToggle('tGuide', 'guide'); bindToggle('tAcomp', 'acomp'); bindToggle('tMetro', 'metro'); bindToggle('tLoop', 'loop'); bindToggle('tRubato', 'rubato');
+$('tRubato').addEventListener('click', () => { useTempoMap(); if (playing) { reanchor(); silenceAll(); syncPointers(); } });   // the time scale changed under the music
 $('moreBtn').addEventListener('click', e => { e.stopPropagation(); const open = $('more').hidden; $('more').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); });
 document.addEventListener('pointerdown', e => { if (!$('more').hidden && !$('more').contains(e.target) && !$('moreBtn').contains(e.target)) closeMore(); });
 /* LuJo as its own installable site (GitHub Pages): an "Instalar" button, and fullscreen comes from the
@@ -1404,7 +1426,7 @@ if (document.fullscreenEnabled && !APP_FULL) {
 }
 $('tempo').value = cfg.tempo;
 $('tempo').addEventListener('input', e => {
-  if (playing) now = anchorSong + (actx.currentTime - anchorAudio) / spe();
+  if (playing) now = nowAt();
   cfg.tempo = +e.target.value; setTempoLabel(); persist();
   if (playing) { reanchor(); silenceAll(); syncPointers(); }
 });
