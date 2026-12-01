@@ -60,7 +60,14 @@ button,select,input{font:inherit;color:inherit}
 .spark.s2{left:44%;top:-4px;width:10px;height:10px;opacity:.55}
 .spark.s3{left:6px;bottom:-2px;width:9px;height:9px;opacity:.45}
 .lib-head p{margin:0 0 0 20px;color:var(--muted-night)}
-.install{display:inline-flex;align-items:center;gap:8px;margin:4px 0 0 20px;padding:11px 20px;box-shadow:0 6px 18px rgba(245,155,31,.3)}
+.lib-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 0 20px}
+.install{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;box-shadow:0 6px 18px rgba(245,155,31,.3)}
+.refresh{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;color:var(--on-night)}
+.refresh:disabled{opacity:.7;cursor:default}
+.refresh.busy svg{animation:spin 0.9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.song{position:relative}
+.song .new{position:absolute;top:10px;right:10px;background:var(--orange);color:#1b1404;font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:4px 10px;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .lib-head p.getapp{margin-top:2px;font-size:.92rem}
 .getapp b{color:var(--on-night)}
 .getapp a{color:var(--orange);font-weight:700}
@@ -162,15 +169,21 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
       <h1 class="wordmark" aria-label="LuJo 4"><span class="lu">Lu</span><span class="jo">Jo</span><svg class="moon4" viewBox="0 0 64 64" aria-hidden="true"><defs><mask id="moonCut"><rect width="64" height="64" fill="#fff"/><circle cx="44" cy="23" r="22" fill="#000"/></mask></defs><circle class="m" cx="30" cy="33" r="27" mask="url(#moonCut)"/><text class="n" x="45" y="38" text-anchor="middle" font-size="33">4</text></svg></h1>
     </div>
     <p>Tus canciones, con la partitura en movimiento.</p>
-    <button class="btn primary install" id="installBtn" hidden>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
-      Instalar LuJo en la tablet
-    </button>
+    <div class="lib-actions">
+      <button class="btn primary install" id="installBtn" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+        Instalar LuJo en la tablet
+      </button>
+      <button class="btn refresh" id="refreshBtn">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg>
+        Buscar canciones nuevas
+      </button>
+    </div>
     <p class="getapp" id="getApp" hidden>¿La quieres a <b>pantalla completa</b> y que te escuche tocar? <a id="getAppLink" target="_blank" rel="noopener">Abre LuJo en <span id="getAppBrowser">Chrome</span></a> <span id="getAppHow">y pulsa «Instalar».</span></p>
     <p class="getapp" id="iosHint" hidden>Para tenerla como app: pulsa <b>Compartir</b> <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="(el cuadrado con la flecha)" style="vertical-align:-2px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg> y luego <b>«Añadir a pantalla de inicio»</b>.</p>
   </header>
   <div class="grid" id="songs"><p class="msg">Cargando canciones…</p></div>
-  <p class="add"><b>¿Otra canción?</b> Pásale a Claude el enlace de un tutorial de piano de YouTube (de los de notas que caen) y aparecerá aquí con su partitura.</p>
+  <p class="add"><b>¿Otra canción?</b> Pásale a Claude el enlace de un tutorial de piano de YouTube (de los de notas que caen). Cuando te diga que está lista, pulsa <b>«Buscar canciones nuevas»</b> y aparecerá aquí con su partitura.</p>
 </section>
 
 <div class="app wrap" id="player" data-view="staff" hidden>
@@ -1197,7 +1210,7 @@ function updateHud() {
 
 /* ================= library + routing ================= */
 let toastTimer = 0;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
+function toast(msg) { lastToastMsg = msg; const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
 function fmtTime(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 function contourSvg(contour) {
   // melody shape of the first bars, drawn as note bars on the paper (numbers only, no markup from data)
@@ -1229,6 +1242,7 @@ function renderLibrary() {
     });
     const txt = document.createElement('div'); txt.append(h, by);
     b.append(cov, txt, facts);
+    if (!opened.has(s.id)) { const n = document.createElement('span'); n.className = 'new'; n.textContent = 'Nueva'; b.append(n); }
     b.addEventListener('click', () => { location.hash = s.id; });
     box.append(b);
   });
@@ -1236,11 +1250,12 @@ function renderLibrary() {
 async function openSong(id) {
   const meta = CATALOG.find(s => s.id === id);
   if (!meta) { showLibrary(); return; }
-  if (!SONG || SONG.id !== id) {
+  markOpened(id);
+  if (!SONG || SONG.id !== id || SONG._v !== meta.v) {      // meta.v changes when the song file is corrected
     try {
-      const r = await fetch('songs/' + meta.file, { cache: 'no-cache' });
+      const r = await fetch('songs/' + meta.file + (meta.v ? '?v=' + meta.v : ''), { cache: 'no-cache' });
       if (!r.ok) throw new Error(r.status);
-      SONG = await r.json();
+      SONG = await r.json(); SONG._v = meta.v;
     } catch (e) { toast('No se ha podido cargar la canción. Comprueba la conexión y vuelve a intentarlo.'); showLibrary(); return; }
   }
   pause(); setupSong(SONG);
@@ -1278,6 +1293,8 @@ function showLibrary() {
   if (playing) pause();
   stopMic(); stopMidi(); inputMode = 'off'; $('input').value = 'off'; closeMore();
   $('player').hidden = true; $('library').hidden = false;
+  if (reloadPending) reloadNow();
+  else renderLibrary();          // the "Nueva" labels of songs just opened go away
 }
 function route() {
   const id = decodeURIComponent(location.hash.replace(/^#/, ''));
@@ -1376,7 +1393,52 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space' && !/INPUT|SELECT|BUTTON/.test(tag)) { e.preventDefault(); playing ? pause() : play(); }
   else if (['ArrowRight', 'Enter', 'PageDown', 'ArrowDown'].includes(e.key) && !/INPUT|SELECT|BUTTON/.test(tag)) { e.preventDefault(); advanceWait(); }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (playing) pause(); return; }
+  if (Date.now() - lastRefresh > 60000) refreshLibrary(false);     // back in the app: quietly look for new songs
+});
+
+/* ================= new songs and app updates =================
+   "Buscar canciones nuevas" (and coming back to the app after a while) re-reads the song list; songs never
+   opened wear a "Nueva" label. In the installed app the service worker is asked for a new version too: when one
+   takes over, the page reloads (straight away in the library; after the practice, otherwise). */
+const opened = (() => { try { return new Set(JSON.parse(localStorage.getItem('atril-opened') || '[]')); } catch (e) { return new Set(); } })();
+function markOpened(id) { if (opened.has(id)) return; opened.add(id); try { localStorage.setItem('atril-opened', JSON.stringify([...opened])); } catch (e) { } }
+async function loadCatalog() {
+  const r = await fetch('songs/index.json', { cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status);
+  return (await r.json()).songs || [];
+}
+let refreshing = false, lastRefresh = 0, lastToastMsg = '';
+async function refreshLibrary(manual) {
+  if (refreshing) return;
+  refreshing = true; lastRefresh = Date.now();
+  const btn = $('refreshBtn'); btn.classList.add('busy'); btn.disabled = true;
+  try {
+    const known = new Set(CATALOG.map(s => s.id)), before = new Map(CATALOG.map(s => [s.id, s.v]));
+    const list = await loadCatalog();
+    const added = list.filter(s => !known.has(s.id));
+    const fixed = list.filter(s => known.has(s.id) && s.v && before.get(s.id) !== s.v);
+    CATALOG = list;
+    if (!$('library').hidden) renderLibrary();
+    if (added.length) toast(added.length === 1 ? `¡Canción nueva: ${added[0].title}!` : `¡${added.length} canciones nuevas!`);
+    else if (fixed.length) toast(fixed.length === 1 ? `Se ha corregido «${fixed[0].title}».` : 'Se han corregido algunas canciones.');
+    else if (manual) toast('Ya tienes todas las canciones.');
+    if ('serviceWorker' in navigator && HAD_SW) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) await reg.update();
+    }
+  } catch (e) { if (manual) toast('Sin conexión: ahora no se pueden buscar canciones nuevas.'); }
+  finally { refreshing = false; btn.classList.remove('busy'); btn.disabled = false; }
+}
+$('refreshBtn').addEventListener('click', () => refreshLibrary(true));
+const HAD_SW = !!(navigator.serviceWorker && navigator.serviceWorker.controller);   // not on the first visit
+let reloadPending = false;
+function reloadNow() { try { sessionStorage.setItem('atril-toast', lastToastMsg || 'LuJo está al día.'); } catch (e) { } location.reload(); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', () => {
+  if (!HAD_SW) return;
+  if ($('player').hidden) reloadNow(); else reloadPending = true;
+});
 keys.addEventListener('pointerdown', e => {
   e.preventDefault(); keys.setPointerCapture(e.pointerId);
   const r = keys.getBoundingClientRect(), m = keyAt(e.clientX - r.left, e.clientY - r.top);
@@ -1405,12 +1467,10 @@ window.addEventListener('hashchange', route);
 readColors(); syncView();
 if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('40px "Noto Music"', '\u{1D11E}\u{1D122}\u{1D13D}'), document.fonts.load('700 16px Figtree')]).then(() => { glyphCache.clear(); dirty = true; }).catch(() => { });
 (async () => {
-  try {
-    const r = await fetch('songs/index.json', { cache: 'no-cache' });
-    if (!r.ok) throw new Error(r.status);
-    CATALOG = (await r.json()).songs || [];
-  } catch (e) { CATALOG = []; const box = $('songs'); box.textContent = ''; const p = document.createElement('p'); p.className = 'msg'; p.textContent = 'No se ha podido cargar la lista de canciones. Comprueba la conexión y recarga.'; box.append(p); return; }
+  try { CATALOG = await loadCatalog(); lastRefresh = Date.now(); }
+  catch (e) { CATALOG = []; const box = $('songs'); box.textContent = ''; const p = document.createElement('p'); p.className = 'msg'; p.textContent = 'No se ha podido cargar la lista de canciones. Comprueba la conexión y pulsa «Buscar canciones nuevas».'; box.append(p); return; }
   renderLibrary(); setTempoLabel(); route();
+  try { const m = sessionStorage.getItem('atril-toast'); if (m) { sessionStorage.removeItem('atril-toast'); toast(m); } } catch (e) { }
 })();
 window.__atril = { seek(t) { now = t; dirty = true; }, get now() { return now; } };
 requestAnimationFrame(tick);
