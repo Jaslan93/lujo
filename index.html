@@ -639,14 +639,16 @@ function layout() {
     // grand staff, sized to the notes of the current part: room above the treble staff and below the bass one
     // (ledger lines, bar numbers, fingers) and between them (low right-hand / high left-hand notes)
     const ps = partStart(), pe = partEnd();
-    const rng = st => {
-      let lo = 99, hi = 0;
-      st.els.forEach(el => { if (!el.r && el.t >= ps && el.t < pe) el.ps.forEach(p => { lo = Math.min(lo, p.dia); hi = Math.max(hi, p.dia); }); });
-      return lo > hi ? [st.base, st.base + 8] : [lo, hi];
+    const rng = st => {     // 2nd-98th percentile: one stray note mustn't shrink the whole score
+      const d = [];
+      st.els.forEach(el => { if (!el.r && el.t >= ps && el.t < pe) el.ps.forEach(p => d.push(p.dia)); });
+      if (!d.length) return [st.base, st.base + 8];
+      d.sort((a, b) => a - b);
+      return [d[Math.floor(d.length * 0.02)], d[Math.ceil(d.length * 0.98) - 1]];
     };
     const [tr, bs] = STAVES, [trLo, trHi] = rng(tr), [bsLo, bsHi] = rng(bs);
-    const above = Math.max(3.6, (trHi - 38) / 2 + 2.9), below = Math.max(3.4, (18 - bsLo) / 2 + 2.9);
-    const gap = Math.max(4.4, Math.max(0, (30 - trLo) / 2) + Math.max(0, (bsHi - 26) / 2) + 3.2);
+    const above = Math.min(6.4, Math.max(3.6, (trHi - 38) / 2 + 2.9)), below = Math.min(5.9, Math.max(3.4, (18 - bsLo) / 2 + 2.9));
+    const gap = Math.min(8, Math.max(4.4, Math.max(0, (30 - trLo) / 2) + Math.max(0, (bsHi - 26) / 2) + 3.2));
     const U = above + 8 + gap + below;
     S = Math.max(6, Math.min(24, CH / U));
     tr.top = (CH - U * S) / 2 + above * S; bs.top = tr.top + (4 + gap) * S;
