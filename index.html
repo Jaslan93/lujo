@@ -152,6 +152,9 @@ button,select,input{font:inherit;color:inherit}
 .legend .next{border:2px solid var(--hand)}
 .fleg b{color:var(--on-night);font-weight:600}
 #player[data-fingers="on"] .keys{height:clamp(110px,26vh,250px)}
+#player[data-show="staff"] .keys{display:none}
+#player[data-show="keys"] .stage{display:none}
+#player[data-show="keys"] .keys{flex:1 1 auto;height:auto;min-height:120px}
 #player:not([data-fingers="on"]) .fleg{display:none}
 @media (max-width:760px){.fleg{display:none}}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:10px 16px;border-radius:12px;font-weight:600;font-size:.9rem;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:min(92vw,520px);text-align:center;z-index:20}
@@ -240,6 +243,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
         <button class="tog" id="tLoop" aria-pressed="false">Repetir parte</button>
         <button class="tog" id="tRubato" aria-pressed="true" title="La guía suena con las pequeñas libertades de tiempo del pianista del vídeo" hidden>Rubato del vídeo</button>
       </div>
+      <label class="field">Qué se ve
+        <select class="sel" id="show">
+          <option value="all">Partitura y teclado</option>
+          <option value="staff">Solo la partitura</option>
+          <option value="keys">Solo el teclado</option>
+        </select>
+      </label>
       <label class="field">Pistas: nombre dentro de cada nota
         <select class="sel" id="names">
           <option value="solfa">Do Re Mi</option>
@@ -401,12 +411,12 @@ const cfg = {
   mode: sv.mode === 'wait' ? 'wait' : 'tempo', tempo: sv.tempo >= 10 && sv.tempo <= 100 ? sv.tempo : 40,
   guide: sv.guide !== false, acomp: sv.acomp !== false, metro: !!sv.metro, loop: !!sv.loop,
   names: ['solfa', 'letters', 'off'].includes(sv.names) ? sv.names : 'solfa', hand: ['lh', 'both'].includes(sv.hand) ? sv.hand : 'rh',
-  view: sv.view === 'cascade' ? 'cascade' : 'staff', fingers: sv.fingers !== false, rubato: sv.rubato !== false,
+  view: sv.view === 'cascade' ? 'cascade' : 'staff', fingers: sv.fingers !== false, rubato: sv.rubato !== false, show: ['staff', 'keys'].includes(sv.show) ? sv.show : 'all',
   parts: sv.parts && typeof sv.parts === 'object' ? sv.parts : {}, part: 0,
 };
 function persist() {
   if (SONG) cfg.parts[SONG.id] = cfg.part;
-  store.set({ mode: cfg.mode, tempo: cfg.tempo, guide: cfg.guide, acomp: cfg.acomp, metro: cfg.metro, loop: cfg.loop, names: cfg.names, hand: cfg.hand, view: cfg.view, fingers: cfg.fingers, rubato: cfg.rubato, parts: cfg.parts });
+  store.set({ mode: cfg.mode, tempo: cfg.tempo, guide: cfg.guide, acomp: cfg.acomp, metro: cfg.metro, loop: cfg.loop, names: cfg.names, hand: cfg.hand, view: cfg.view, fingers: cfg.fingers, rubato: cfg.rubato, show: cfg.show, parts: cfg.parts });
 }
 
 /* ================= state ================= */
@@ -1225,7 +1235,7 @@ function tick() {
       dirty = true;
     }
     if (flash.size) { const t = performance.now(); flash.forEach((f, m) => { if (f.until < t) flash.delete(m); }); dirty = true; }
-    if (dirty && CW) { dirty = false; cfg.view === 'cascade' ? drawCascade() : drawStaff(); drawKeys(); updateHud(); }   // drawing may ask for another frame (the hand gliding)
+    if (dirty && (CW || KW)) { dirty = false; if (CW) { cfg.view === 'cascade' ? drawCascade() : drawStaff(); } if (KW) drawKeys(); updateHud(); }   // drawing may ask for another frame (the hand gliding)
   }
 }
 function updateHud() {
@@ -1430,6 +1440,8 @@ $('tempo').addEventListener('input', e => {
   cfg.tempo = +e.target.value; setTempoLabel(); persist();
   if (playing) { reanchor(); silenceAll(); syncPointers(); }
 });
+$('player').dataset.show = cfg.show; $('show').value = cfg.show;
+$('show').addEventListener('change', e => { cfg.show = e.target.value; persist(); $('player').dataset.show = cfg.show; closeMore(); requestAnimationFrame(layout); });
 $('names').value = cfg.names;
 $('names').addEventListener('change', e => { cfg.names = e.target.value; persist(); layout(); });
 $('input').addEventListener('change', async e => {
